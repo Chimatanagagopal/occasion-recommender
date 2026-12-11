@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     port: int = 8000
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     catalog_path: str = "backend/data/products.json"
+    category_labels_path: str = "backend/data/category_labels.json"
 
     model_config = SettingsConfigDict(
         env_file=".env",

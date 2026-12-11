@@ -1,17 +1,29 @@
-"""Product catalog response schemas."""
+"""Normalized product model for catalog and recommendation data."""
 
-from typing import Any
-
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class Product(BaseModel):
-    """Normalized product returned by API endpoints."""
+    """Validated, normalized representation of a product payload."""
 
     product_id: str | int | None = None
     vendor_id: str | int | None = None
-    vendor_category: str | None = None
+    vendor_category: str | int | None = None
     vendor_category_desc: str | None = None
     title: str = ""
     description: str = ""
-    files: list[Any] = Field(default_factory=list)
+    files: list[str] = Field(default_factory=list)
+    brand: str | None = None
+    price: float | None = None
+    discount_percentage: float | None = Field(
+        default=None,
+        validation_alias=AliasChoices("discount_percentage", "discountPercentage"),
+    )
+    stock: int | None = None
+    status: str | None = None
+    is_approved: bool | None = Field(
+        default=None,
+        validation_alias=AliasChoices("is_approved", "isApproved"),
+    )
+
+    model_config = ConfigDict(extra="ignore")
