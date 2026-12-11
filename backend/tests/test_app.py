@@ -1,14 +1,253 @@
-"""Smoke tests for the initial FastAPI application shell."""
+"""Test the FastAPI routes, validation, serialization, and middleware."""
 
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.core.config import Settings
+from app.main import create_app
+from app.services.catalog import Catalog, get_catalog
+from app.services.recommender.base import ScoredProduct
+from app.services.recommender.dependencies import get_recommender
+from app.services.recommender.placeholder import PlaceholderRecommender
 
-client = TestClient(app)
+
+def _product(
+    product_id: str,
+    title: str,
+    category_id: str,
+    description: str,
+    price: int,
+    discount: int = 0,
+) -> dict[str, Any]:
+    """Build a valid catalog entry for API tests."""
+    return {
+        "productId": product_id,
+        "categoryId": category_id,
+        "name": title,
+        "description": description,
+        "price": price,
+        "discountPercentage": discount,
+        "status": "ACTIVE",
+        "isApproved": True,
+    }
 
 
-def test_health_endpoint() -> None:
-    """Health endpoint should report that the service is available."""
-    response = client.get("/api/health")
+class FailingRecommender:
+    """Recommender stub that raises an error containing sensitive detail."""
+
+    name = "failing_test_recommender"
+
+    def recommend(self, occasion: str, limit: int) -> list[ScoredProduct]:
+        """Raise an error to verify sanitized server-error responses."""
+        raise RuntimeError("private internal traceback detail")
+
+
+def _create_client(
+    directory: Path,
+    rate_limit: int = 30,
+    recommender: Any | None = None,
+) -> TestClient:
+    """Create an isolated app and catalog using temporary JSON fixtures."""
+    data_directory = directory / "data"
+    data_directory.mkdir()
+    catalog_path = data_directory / "products.json"
+    labels_path = data_directory / "category_labels.json"
+    occasions_path = data_directory / "occasions.json"
+    catalog_path.write_text(
+        json.dumps(
+            [
+                _product(
+                    "p1",
+                    "Birthday Flower Bouquet",
+                    "cat-flowers",
+                    "Fresh flowers selected for birthday celebrations and gifting.",
+                    100,
+                    20,
+                ),
+                _product(
+                    "p2",
+                    "Wedding Chocolate Box",
+                    "cat-chocolate",
+                    "Premium assorted chocolates for wedding guests and celebrations.",
+                    50,
+                ),
+                _product(
+                    "p3",
+                    "Anniversary Flowers",
+                    "cat-flowers",
+                    "A beautiful arrangement for a memorable romantic celebration.",
+                    150,
+                ),
+            ]
+        ),
+        encoding="utf-8",
+    )
+    labels_path.write_text(
+        json.dumps({"cat-flowers": "Flowers", "cat-chocolate": "Chocolates"}),
+        encoding="utf-8",
+    )
+    occasions_path.write_text(
+        json.dumps(["Birthday", "Wedding"]), encoding="utf-8"
+    )
+    settings = Settings(
+        _env_file=None,
+        catalog_path=str(catalog_path),
+        category_labels_path=str(labels_path),
+        occasions_path=str(occasions_path),
+        recommend_rate_limit_per_minute=rate_limit,
+    )
+    catalog = Catalog(settings)
+    app = create_app(settings)
+    app.dependency_overrides[get_catalog] = lambda: catalog
+    app.dependency_overrides[get_recommender] = lambda: (
+        recommender or PlaceholderRecommender(catalog)
+    )
+    return TestClient(app, raise_server_exceptions=False)
+
+
+@pytest.fixture
+def api_client(tmp_path: Path) -> TestClient:
+    """Provide an isolated API client for each test."""
+    with _create_client(tmp_path) as client:
+        yield client
+
+
+def test_health_endpoint_and_request_id(api_client: TestClient) -> None:
+    """Health response reports service metadata and includes a request ID."""
+    response = api_client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {
+        "status": "ok",
+        "catalog_size": 3,
+        "recommender_name": "token_overlap_placeholder",
+        "version": "1.0.0",
+    }
+    assert response.headers["X-Request-ID"]
+
+
+def test_products_paging_and_category_filter(api_client: TestClient) -> None:
+    """Product listing paginates results and filters category labels."""
+    page = api_client.get("/api/products?limit=1&offset=1")
+    assert page.status_code == 200
+    assert page.json()["total"] == 3
+    assert page.json()["items"][0]["product_id"] == "p2"
+
+    filtered = api_client.get("/api/products?category=flowers")
+    assert filtered.status_code == 200
+    assert filtered.json()["total"] == 2
+    assert {item["vendor_category_desc"] for item in filtered.json()["items"]} == {
+        "Flowers"
+    }
+
+
+def test_categories_include_product_counts(api_client: TestClient) -> None:
+    """Categories endpoint returns human-readable labels and kept-product counts."""
+    response = api_client.get("/api/categories")
+    assert response.status_code == 200
+    assert response.json() == {
+        "categories": [
+            {"label": "Chocolates", "count": 1},
+            {"label": "Flowers", "count": 2},
+        ]
+    }
+
+
+def test_occasions_endpoint_reads_configured_file(api_client: TestClient) -> None:
+    """Occasions endpoint returns its JSON-configured suggestions."""
+    response = api_client.get("/api/occasions")
+    assert response.status_code == 200
+    assert response.json() == {"occasions": ["Birthday", "Wedding"]}
+
+
+def test_recommendation_success_and_private_fields_excluded(
+    api_client: TestClient,
+) -> None:
+    """A matching occasion returns scored products without internal fields."""
+    response = api_client.post(
+        "/api/recommend", json={"occasion": "  Birthday  ", "limit": 5}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["occasion"] == "Birthday"
+    assert body["total"] == 1
+    result = body["results"][0]
+    assert result["score"] == 1.0
+    assert result["reasons"] == ["birthday"]
+    assert result["product"]["final_price"] == 80.0
+    assert "searchable_text" not in result["product"]
+    assert "low_quality" not in result["product"]
+
+
+def test_recommendation_empty_result_is_success(api_client: TestClient) -> None:
+    """An occasion with no token matches returns an empty 200 response."""
+    response = api_client.post(
+        "/api/recommend", json={"occasion": "zz", "limit": 12}
+    )
+    assert response.status_code == 200
+    assert response.json() == {"occasion": "zz", "total": 0, "results": []}
+
+
+@pytest.mark.parametrize(
+    "occasion",
+    ["x", "x" * 101, 42],
+)
+def test_recommendation_validation_errors_use_shared_shape(
+    api_client: TestClient, occasion: Any
+) -> None:
+    """Short, long, and wrong-typed occasions return the shared 422 shape."""
+    response = api_client.post("/api/recommend", json={"occasion": occasion})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+    assert set(response.json()) == {"error"}
+    assert set(response.json()["error"]) == {"code", "message"}
+
+
+def test_recommendation_rate_limit_returns_429(tmp_path: Path) -> None:
+    """Requests over the configured per-IP limit use the shared error shape."""
+    with _create_client(tmp_path, rate_limit=1) as client:
+        payload = {"occasion": "Birthday"}
+        assert client.post("/api/recommend", json=payload).status_code == 200
+        response = client.post("/api/recommend", json=payload)
+
+    assert response.status_code == 429
+    assert response.json()["error"]["code"] == "rate_limit_exceeded"
+
+
+def test_product_serialization_excludes_internal_fields(
+    api_client: TestClient,
+) -> None:
+    """Product API responses omit internal search and quality fields."""
+    response = api_client.get("/api/products")
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert "searchable_text" not in item
+    assert "low_quality" not in item
+    assert item["final_price"] == 80.0
+
+
+def test_not_found_error_uses_shared_shape(api_client: TestClient) -> None:
+    """Unknown routes return a clean not-found error."""
+    response = api_client.get("/api/not-a-route")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+def test_unexpected_error_does_not_leak_details(tmp_path: Path) -> None:
+    """Unexpected failures return a generic message without exception detail."""
+    with _create_client(tmp_path, recommender=FailingRecommender()) as client:
+        response = client.post(
+            "/api/recommend", json={"occasion": "Birthday"}
+        )
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "error": {
+            "code": "internal_server_error",
+            "message": "An unexpected error occurred.",
+        }
+    }
+    assert "private internal traceback detail" not in response.text

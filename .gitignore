@@ -17,7 +17,7 @@ venv/
 node_modules/
 coverage/
 *.log
-Makefile
+
 # Documentation downloads
 docs/*.pdf
 
@@ -26,3 +26,12 @@ docs/*.pdf
 Thumbs.db
 .vscode/
 .idea/
+Makefile
+# --- TEMPORARY: remove this block before final submission ---
+README.md
+docs/screenshots/
+screenshots/
+.prettierrc
+.prettierrc.*
+.prettierignore
+prettier.config.*

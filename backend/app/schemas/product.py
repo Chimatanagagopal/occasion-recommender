@@ -1,6 +1,6 @@
 """Normalized product model for catalog and recommendation data."""
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, computed_field
 
 
 class Product(BaseModel):
@@ -30,3 +30,12 @@ class Product(BaseModel):
     quality_flags: list[str] = Field(default_factory=list)
 
     model_config = ConfigDict(extra="ignore")
+
+    @computed_field
+    @property
+    def final_price(self) -> float | None:
+        """Return the price after applying the product's percentage discount."""
+        if self.price is None:
+            return None
+        discount = self.discount_percentage or 0.0
+        return round(self.price * (1 - discount / 100), 2)

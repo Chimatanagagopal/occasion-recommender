@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,9 +14,12 @@ class Settings(BaseSettings):
     debug: bool = True
     host: str = "0.0.0.0"
     port: int = 8000
+    app_version: str = "1.0.0"
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     catalog_path: str = "data/products.json"
     category_labels_path: str = "data/category_labels.json"
+    occasions_path: str = "data/occasions.json"
+    recommend_rate_limit_per_minute: int = Field(default=30, ge=1)
     required_product_status: str = "ACTIVE"
     require_approved_products: bool = True
     min_title_length: int = 3
@@ -24,7 +28,6 @@ class Settings(BaseSettings):
         "description",
         "test",
         "created by",
-        "created",
         "good quailty",
     ]
     min_description_vowel_ratio: float = 0.2

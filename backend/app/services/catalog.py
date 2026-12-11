@@ -12,6 +12,7 @@ from app.schemas.product import Product
 from app.services.payload_extractor import extract_product, load_category_labels
 
 _LETTERS_PATTERN = re.compile(r"[^\W\d_]", re.UNICODE)
+_WORD_PATTERN = re.compile(r"[^\W\d_]+", re.UNICODE)
 _VOWELS = frozenset("aeiou")
 
 
@@ -71,6 +72,32 @@ def _placeholder_description_drop_reason(
     return None
 
 
+def _normalized_words(text: str) -> list[str]:
+    """Extract case-folded words, treating a simple trailing-s plural as singular."""
+    words = (word.casefold() for word in _WORD_PATTERN.findall(text))
+    normalized: list[str] = []
+    for word in words:
+        if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+            word = word[:-1]
+        normalized.append(word)
+    return normalized
+
+
+def _uninformative_description_drop_reason(product: Product) -> str | None:
+    """Drop descriptions under three words with no title overlap.
+
+    Punctuation is ignored and matching is case-insensitive. A simple trailing-s
+    plural is normalized so titles such as "Dark chocolate" match "Chocolates".
+    """
+    description_words = _normalized_words(product.description)
+    if len(description_words) >= 3:
+        return None
+    title_words = set(_normalized_words(product.title))
+    if not title_words.intersection(description_words):
+        return "uninformative_description"
+    return None
+
+
 def _gibberish_description_drop_reason(
     product: Product, settings: Settings
 ) -> str | None:
@@ -114,6 +141,7 @@ def _drop_reason(
         or _title_drop_reason(product, settings)
         or _placeholder_description_drop_reason(product, settings)
         or _gibberish_description_drop_reason(product, settings)
+        or _uninformative_description_drop_reason(product)
         or _price_drop_reason(product, settings)
         or _duplicate_drop_reason(product, seen_product_ids)
     )

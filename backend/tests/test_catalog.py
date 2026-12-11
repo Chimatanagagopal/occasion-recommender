@@ -78,7 +78,7 @@ def test_drops_titles_shorter_than_minimum(tmp_path: Path) -> None:
 def test_keeps_short_descriptions_with_quality_flag(tmp_path: Path) -> None:
     """Descriptions below the configured length are marked rather than dropped."""
     catalog = _catalog(
-        tmp_path, [_valid_payload(description="Small gift")]
+        tmp_path, [_valid_payload(description="Fresh roses")]
     )
     product = catalog.get_by_id("product-1")
 
@@ -90,17 +90,78 @@ def test_keeps_short_descriptions_with_quality_flag(tmp_path: Path) -> None:
     assert catalog.report.low_quality_kept == 1
 
 
-def test_drops_description_containing_created_as_a_whole_word(
+def test_keeps_couple_perfumes_description_containing_created(
     tmp_path: Path,
 ) -> None:
-    """The configured whole word 'created' identifies placeholder descriptions."""
+    """A legitimate product description is not rejected for using 'created'."""
     catalog = _catalog(
-        tmp_path, [_valid_payload(description="deepesh created")]
+        tmp_path,
+        [
+            _valid_payload(
+                name="Couple Perfumes",
+                description="Couple perfumes created for a wonderful gifting experience.",
+            )
+        ],
+    )
+
+    assert catalog.get_by_id("product-1") is not None
+    assert catalog.report.dropped == []
+
+
+def test_still_drops_created_by_placeholder_phrase(tmp_path: Path) -> None:
+    """The more specific configured phrase 'created by' remains a placeholder."""
+    catalog = _catalog(
+        tmp_path,
+        [
+            _valid_payload(
+                description="This product was created by our team for gifting."
+            )
+        ],
     )
 
     assert catalog.report.dropped == [
         ("Fresh Rose Bouquet", "placeholder_description")
     ]
+
+
+def test_drops_short_description_without_title_word_overlap(
+    tmp_path: Path,
+) -> None:
+    """Short descriptions unrelated to their title are marked uninformative."""
+    catalog = _catalog(
+        tmp_path,
+        [
+            _valid_payload(
+                name="for jewellery",
+                description="deepesh created",
+            )
+        ],
+    )
+
+    assert catalog.report.dropped == [
+        ("for jewellery", "uninformative_description")
+    ]
+
+
+def test_keeps_short_description_sharing_a_title_word(
+    tmp_path: Path,
+) -> None:
+    """A short description with a title-word match is retained as low quality."""
+    catalog = _catalog(
+        tmp_path,
+        [
+            _valid_payload(
+                name="Dark chocolate",
+                description="Chocolates",
+            )
+        ],
+    )
+    product = catalog.get_by_id("product-1")
+
+    assert product is not None
+    assert product.low_quality is True
+    assert product.quality_flags == ["description_too_short"]
+    assert catalog.report.dropped == []
 
 
 def test_drops_placeholder_descriptions_by_whole_phrase(tmp_path: Path) -> None:
@@ -121,7 +182,7 @@ def test_drops_gibberish_descriptions_by_vowel_ratio(tmp_path: Path) -> None:
     """Consonant-heavy descriptions fail the configured vowel-ratio heuristic."""
     catalog = _catalog(
         tmp_path,
-        [_valid_payload(description="gcdyuvdcbdjhbc123")],
+        [_valid_payload(description="gcdyuvdcbdjhbc xyz qrtt")],
     )
 
     assert catalog.report.dropped[0][1] == "gibberish_description"
