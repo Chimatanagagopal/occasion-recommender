@@ -14,8 +14,21 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
-    catalog_path: str = "backend/data/products.json"
-    category_labels_path: str = "backend/data/category_labels.json"
+    catalog_path: str = "data/products.json"
+    category_labels_path: str = "data/category_labels.json"
+    required_product_status: str = "ACTIVE"
+    require_approved_products: bool = True
+    min_title_length: int = 3
+    min_description_length: int = 15
+    placeholder_description_phrases: list[str] = [
+        "description",
+        "test",
+        "created by",
+        "created",
+        "good quailty",
+    ]
+    min_description_vowel_ratio: float = 0.2
+    min_product_price: float = 1.0
 
     model_config = SettingsConfigDict(
         env_file=".env",

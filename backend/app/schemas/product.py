@@ -25,5 +25,8 @@ class Product(BaseModel):
         default=None,
         validation_alias=AliasChoices("is_approved", "isApproved"),
     )
+    searchable_text: str = Field(default="", exclude=True)
+    low_quality: bool = Field(default=False, exclude=True)
+    quality_flags: list[str] = Field(default_factory=list)
 
     model_config = ConfigDict(extra="ignore")
