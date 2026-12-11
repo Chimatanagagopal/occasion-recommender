@@ -6,7 +6,6 @@ import {
   useState,
 } from 'react'
 import { recommend } from '../api/client.js'
-import { useDebouncedValue } from './useDebouncedValue.js'
 
 const idleState = {
   status: 'idle',
@@ -15,9 +14,11 @@ const idleState = {
   error: null,
 }
 
-export function useRecommendations(occasion) {
+export function useRecommendations(
+  occasion,
+  { immediate = false, delay = 400 } = {},
+) {
   const normalizedOccasion = typeof occasion === 'string' ? occasion.trim() : ''
-  const debouncedOccasion = useDebouncedValue(normalizedOccasion)
   const [state, setState] = useState({
     ...idleState,
     occasion: null,
@@ -27,91 +28,105 @@ export function useRecommendations(occasion) {
   const controllerRef = useRef(null)
   const requestIdRef = useRef(0)
   const latestOccasionRef = useRef(normalizedOccasion)
+  const forceImmediateRef = useRef(false)
 
   const refetch = useCallback(() => {
+    forceImmediateRef.current = true
     setAttempt((currentAttempt) => currentAttempt + 1)
   }, [])
 
   useLayoutEffect(() => {
     latestOccasionRef.current = normalizedOccasion
-    controllerRef.current?.abort()
+    controllerRef.current?.controller.abort()
   }, [normalizedOccasion])
 
   useEffect(() => {
-    controllerRef.current?.abort()
+    const previousRequest = controllerRef.current
+    previousRequest?.controller.abort()
     controllerRef.current = null
+    const requestId = ++requestIdRef.current
 
-    if (
-      normalizedOccasion.length < 2 ||
-      normalizedOccasion !== debouncedOccasion
-    ) {
-      requestIdRef.current += 1
+    if (normalizedOccasion.length < 2) {
+      forceImmediateRef.current = false
       return
     }
 
-    const controller = new AbortController()
-    controllerRef.current = controller
-    const requestId = ++requestIdRef.current
     const isCurrentRequest = () =>
       requestIdRef.current === requestId &&
-      latestOccasionRef.current === debouncedOccasion
+      latestOccasionRef.current === normalizedOccasion
 
-    Promise.resolve().then(() => {
-      if (isCurrentRequest()) {
-        setState({
-          ...idleState,
-          status: 'loading',
-          occasion: debouncedOccasion,
-          attempt,
-        })
+    const startRequest = () => {
+      if (!isCurrentRequest()) {
+        return
       }
-    })
 
-    recommend(
-      { occasion: debouncedOccasion, limit: 12 },
-      { signal: controller.signal },
-    )
-      .then((response) => {
-        if (!isCurrentRequest()) {
-          return
+      const controller = new AbortController()
+      controllerRef.current = { controller, requestId }
+      Promise.resolve().then(() => {
+        if (isCurrentRequest()) {
+          setState({
+            ...idleState,
+            status: 'loading',
+            occasion: normalizedOccasion,
+            attempt,
+          })
         }
-        setState({
-          status: response.results.length === 0 ? 'empty' : 'success',
-          results: response.results,
-          total: response.total,
-          error: null,
-          occasion: debouncedOccasion,
-          attempt,
-        })
-      })
-      .catch((error) => {
-        if (error?.name === 'AbortError' || !isCurrentRequest()) {
-          return
-        }
-        setState({
-          status: 'error',
-          results: [],
-          total: 0,
-          error,
-          occasion: debouncedOccasion,
-          attempt,
-        })
       })
 
+      recommend(
+        { occasion: normalizedOccasion, limit: 12 },
+        { signal: controller.signal },
+      )
+        .then((response) => {
+          if (!isCurrentRequest()) {
+            return
+          }
+          setState({
+            status: response.results.length === 0 ? 'empty' : 'success',
+            results: response.results,
+            total: response.total,
+            error: null,
+            occasion: normalizedOccasion,
+            attempt,
+          })
+        })
+        .catch((error) => {
+          if (error?.name === 'AbortError' || !isCurrentRequest()) {
+            return
+          }
+          setState({
+            status: 'error',
+            results: [],
+            total: 0,
+            error,
+            occasion: normalizedOccasion,
+            attempt,
+          })
+        })
+    }
+
+    const runImmediately = immediate || forceImmediateRef.current
+    forceImmediateRef.current = false
+    const timeoutId = runImmediately ? null : setTimeout(startRequest, delay)
+    if (runImmediately) {
+      startRequest()
+    }
     return () => {
-      if (controllerRef.current === controller) {
-        controllerRef.current = null
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
       }
       if (requestIdRef.current === requestId) {
         requestIdRef.current += 1
       }
-      controller.abort()
+      if (controllerRef.current?.requestId === requestId) {
+        controllerRef.current.controller.abort()
+        controllerRef.current = null
+      }
     }
-  }, [normalizedOccasion, debouncedOccasion, attempt])
+  }, [normalizedOccasion, immediate, delay, attempt])
 
   const hasCurrentState =
     normalizedOccasion.length >= 2 &&
-    normalizedOccasion === debouncedOccasion &&
     state.occasion === normalizedOccasion &&
     state.attempt === attempt
   const visibleState = hasCurrentState ? state : idleState
