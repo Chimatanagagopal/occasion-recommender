@@ -1,6 +1,7 @@
 """Environment-backed application settings."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,6 +21,11 @@ class Settings(BaseSettings):
     category_labels_path: str = "data/category_labels.json"
     occasions_path: str = "data/occasions.json"
     occasion_fuzzy_cutoff: float = Field(default=0.82, ge=0.0, le=1.0)
+    recommender_backend: Literal["placeholder", "bm25"] = "bm25"
+    bm25_k1: float = Field(default=1.5, ge=0.0)
+    bm25_b: float = Field(default=0.75, ge=0.0, le=1.0)
+    title_weight: int = Field(default=3, ge=1)
+    category_weight: int = Field(default=2, ge=1)
     recommend_rate_limit_per_minute: int = Field(default=30, ge=1)
     required_product_status: str = "ACTIVE"
     require_approved_products: bool = True

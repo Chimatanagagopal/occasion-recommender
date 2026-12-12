@@ -12,11 +12,13 @@ from app.main import create_app
 from app.services.catalog import Catalog, get_catalog
 from app.services.recommender.base import ScoredProduct
 from app.services.recommender.dependencies import get_recommender
+from app.services.recommender.lexical import LexicalRecommender
 from app.services.recommender.placeholder import PlaceholderRecommender
 from app.services.occasion_resolver import (
     OccasionResolver,
     get_occasion_resolver,
 )
+from app.services.search.lexical_index import LexicalIndex
 
 
 def _product(
@@ -54,6 +56,7 @@ def _create_client(
     directory: Path,
     rate_limit: int = 30,
     recommender: Any | None = None,
+    recommender_backend: str = "placeholder",
 ) -> TestClient:
     """Create an isolated app and catalog using temporary JSON fixtures."""
     data_directory = directory / "data"
@@ -132,6 +135,7 @@ def _create_client(
         category_labels_path=str(labels_path),
         occasions_path=str(occasions_path),
         recommend_rate_limit_per_minute=rate_limit,
+        recommender_backend=recommender_backend,
     )
     catalog = Catalog(settings)
     app = create_app(settings)
@@ -141,8 +145,20 @@ def _create_client(
         fuzzy_cutoff=settings.occasion_fuzzy_cutoff,
         catalog=catalog,
     )
+    resolver = OccasionResolver(
+        settings.occasions_path,
+        fuzzy_cutoff=settings.occasion_fuzzy_cutoff,
+        catalog=catalog,
+    )
+    selected_recommender = recommender
+    if selected_recommender is None and recommender_backend == "bm25":
+        selected_recommender = LexicalRecommender(
+            resolver=resolver,
+            index=LexicalIndex(catalog, settings),
+            catalog=catalog,
+        )
     app.dependency_overrides[get_recommender] = lambda: (
-        recommender or PlaceholderRecommender(catalog)
+        selected_recommender or PlaceholderRecommender(catalog)
     )
     return TestClient(app, raise_server_exceptions=False)
 
@@ -218,6 +234,23 @@ def test_recommendation_success_and_private_fields_excluded(
     assert result["product"]["final_price"] == 80.0
     assert "searchable_text" not in result["product"]
     assert "low_quality" not in result["product"]
+
+
+def test_bm25_api_response_shape_is_unchanged(tmp_path: Path) -> None:
+    """The BM25 backend returns the existing recommendation response shape."""
+    with _create_client(tmp_path, recommender_backend="bm25") as client:
+        response = client.post(
+            "/api/recommend",
+            json={"occasion": "Birthday", "limit": 5},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"occasion", "total", "results"}
+    assert body["occasion"] == "Birthday"
+    assert body["total"] == 1
+    assert body["results"][0]["product"]["product_id"] == "p1"
+    assert body["results"][0]["reasons"] == ["Matched: birthday"]
 
 
 def test_recommendation_empty_result_is_success(api_client: TestClient) -> None:
