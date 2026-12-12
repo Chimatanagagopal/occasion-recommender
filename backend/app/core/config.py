@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     catalog_path: str = "data/products.json"
     category_labels_path: str = "data/category_labels.json"
     occasions_path: str = "data/occasions.json"
+    occasion_fuzzy_cutoff: float = Field(default=0.82, ge=0.0, le=1.0)
     recommend_rate_limit_per_minute: int = Field(default=30, ge=1)
     required_product_status: str = "ACTIVE"
     require_approved_products: bool = True

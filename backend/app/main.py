@@ -16,6 +16,8 @@ from starlette.exceptions import HTTPException
 from app.api.routes import health, occasions, products, recommend
 from app.core.config import Settings, get_settings
 from app.core.rate_limiter import RateLimiter
+from app.services.catalog import Catalog
+from app.services.occasion_resolver import OccasionResolver
 
 
 logger = logging.getLogger("app.request")
@@ -30,6 +32,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.recommend_rate_limit_per_minute
     )
     app.dependency_overrides[get_settings] = lambda: settings
+
+    # Validate the occasion knowledge and log merchandising warnings at startup.
+    OccasionResolver(
+        settings.occasions_path,
+        fuzzy_cutoff=settings.occasion_fuzzy_cutoff,
+        catalog=Catalog(settings),
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -94,6 +103,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Translate HTTP exceptions to the shared API error response."""
         if error.status_code == 404:
             code, message = "not_found", "The requested resource was not found."
+        elif error.status_code == 422:
+            code = "validation_error"
+            message = (
+                error.detail
+                if isinstance(error.detail, str)
+                else "Request validation failed."
+            )
         elif error.status_code == 429:
             code = "rate_limit_exceeded"
             message = (

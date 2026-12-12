@@ -13,6 +13,10 @@ from app.services.catalog import Catalog, get_catalog
 from app.services.recommender.base import ScoredProduct
 from app.services.recommender.dependencies import get_recommender
 from app.services.recommender.placeholder import PlaceholderRecommender
+from app.services.occasion_resolver import (
+    OccasionResolver,
+    get_occasion_resolver,
+)
 
 
 def _product(
@@ -91,7 +95,36 @@ def _create_client(
         encoding="utf-8",
     )
     occasions_path.write_text(
-        json.dumps(["Birthday", "Wedding"]), encoding="utf-8"
+        json.dumps(
+            {
+                "version": 1,
+                "generic": {
+                    "name": "Gift",
+                    "description": "A general gift",
+                    "keywords": ["gift"],
+                    "category_boosts": {},
+                },
+                "occasions": [
+                    {
+                        "name": "Birthday",
+                        "featured": True,
+                        "aliases": ["bday"],
+                        "description": "Birthday gifts",
+                        "keywords": ["birthday"],
+                        "category_boosts": {},
+                    },
+                    {
+                        "name": "Wedding",
+                        "featured": True,
+                        "aliases": ["marriage"],
+                        "description": "Wedding gifts",
+                        "keywords": ["wedding"],
+                        "category_boosts": {},
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
     )
     settings = Settings(
         _env_file=None,
@@ -103,6 +136,11 @@ def _create_client(
     catalog = Catalog(settings)
     app = create_app(settings)
     app.dependency_overrides[get_catalog] = lambda: catalog
+    app.dependency_overrides[get_occasion_resolver] = lambda: OccasionResolver(
+        settings.occasions_path,
+        fuzzy_cutoff=settings.occasion_fuzzy_cutoff,
+        catalog=catalog,
+    )
     app.dependency_overrides[get_recommender] = lambda: (
         recommender or PlaceholderRecommender(catalog)
     )

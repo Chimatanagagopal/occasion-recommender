@@ -1,13 +1,13 @@
-"""Suggested occasion route and JSON-backed occasion loading."""
+"""Occasion suggestions and raw query resolution routes."""
 
-import json
-from functools import lru_cache
-from pathlib import Path
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from app.core.config import Settings, get_settings
+from app.schemas.occasion import OccasionProfile
+from app.services.occasion_resolver import (
+    OccasionResolver,
+    get_occasion_resolver,
+)
 
 router = APIRouter(prefix="/api", tags=["occasions"])
 
@@ -18,21 +18,24 @@ class OccasionsResponse(BaseModel):
     occasions: list[str]
 
 
-@lru_cache(maxsize=8)
-def _load_occasions(path: str) -> tuple[str, ...]:
-    """Read and validate the configured JSON list of occasion names."""
-    with Path(path).open(encoding="utf-8") as occasions_file:
-        payload = json.load(occasions_file)
-    if not isinstance(payload, list) or not all(
-        isinstance(occasion, str) for occasion in payload
-    ):
-        raise ValueError(f"Occasions file must contain a JSON array of strings: {path}")
-    return tuple(payload)
-
-
 @router.get("/occasions", response_model=OccasionsResponse)
 async def list_occasions(
-    settings: Settings = Depends(get_settings),
+    resolver: OccasionResolver = Depends(get_occasion_resolver),
 ) -> OccasionsResponse:
     """Return the configured occasions for UI suggestion chips."""
-    return OccasionsResponse(occasions=list(_load_occasions(settings.occasions_path)))
+    return OccasionsResponse(occasions=resolver.featured_names)
+
+
+@router.get("/occasions/resolve", response_model=OccasionProfile)
+async def resolve_occasion(
+    q: str = Query(min_length=1, max_length=100),
+    resolver: OccasionResolver = Depends(get_occasion_resolver),
+) -> OccasionProfile:
+    """Resolve raw text to an occasion profile."""
+    stripped = q.strip()
+    if not 1 <= len(stripped) <= 100:
+        raise HTTPException(
+            status_code=422,
+            detail="q must contain 1 to 100 characters after stripping.",
+        )
+    return resolver.resolve(stripped)

@@ -1,16 +1,137 @@
-[
-  "Birthday",
-  "Wedding",
-  "Anniversary",
-  "Diwali",
-  "Holi",
-  "Christmas",
-  "Valentine's Day",
-  "Baby Shower",
-  "Housewarming",
-  "Engagement",
-  "Mother's Day",
-  "Raksha Bandhan",
-  "Office Party",
-  "Farewell"
-]
+{
+  "version": 1,
+  "generic": {
+    "name": "Gift",
+    "description": "A thoughtful general-purpose gift for someone special",
+    "keywords": ["gift", "thoughtful", "present", "celebration"],
+    "category_boosts": {}
+  },
+  "occasions": [
+    {
+      "name": "Birthday", "featured": true,
+      "aliases": ["bday", "b day", "birth day", "happy birthday", "birthday gift"],
+      "description": "Celebrating a person's birthday with a fun, personal gift",
+      "keywords": ["birthday", "celebration", "surprise", "personalised", "party", "fun"],
+      "category_boosts": {"Personalized Gifts": 1.0, "Chocolates": 0.8, "Fresh Flowers": 0.7, "Soft Toys": 0.6, "Curated Gifts": 0.6, "Fragrance & Candles": 0.5, "Apparel": 0.4, "Arts & Craft Kits": 0.4}
+    },
+    {
+      "name": "Wedding", "featured": true,
+      "aliases": ["marriage", "wedding gift", "bridal", "shaadi", "newlyweds"],
+      "description": "Gifts for a couple getting married or for the wedding celebration",
+      "keywords": ["wedding", "couple", "bridal", "newlyweds", "luxury", "elegant", "blessing", "marriage"],
+      "category_boosts": {"Jewellery": 1.0, "Festive Hampers": 0.8, "Romantic Gifts": 0.8, "Fresh Flowers": 0.7, "Eco Home & Decor": 0.6, "Fragrance & Candles": 0.6, "Personalized Gifts": 0.6, "Gift Accessories": 0.4}
+    },
+    {
+      "name": "Anniversary", "featured": true,
+      "aliases": ["wedding anniversary", "anniv", "years together"],
+      "description": "Romantic gifts that celebrate years together as a couple",
+      "keywords": ["anniversary", "romantic", "couple", "memories", "love", "milestone", "together"],
+      "category_boosts": {"Romantic Gifts": 1.0, "Jewellery": 0.8, "Fresh Flowers": 0.8, "Personalized Gifts": 0.8, "Milestone Gifts": 0.8, "Chocolates": 0.7, "Fragrance & Candles": 0.6, "Watches": 0.5}
+    },
+    {
+      "name": "Diwali", "featured": true,
+      "aliases": ["deepavali", "diwali gift", "festival of lights"],
+      "description": "Festive hampers and gifts for the festival of lights",
+      "keywords": ["diwali", "festive", "hamper", "dry fruits", "sweets", "diya", "prosperity", "tradition"],
+      "category_boosts": {"Festive Hampers": 1.0, "Chocolates": 0.7, "Fragrance & Candles": 0.7, "Eco Home & Decor": 0.6, "Jewellery": 0.5, "Gift Accessories": 0.5, "Apparel": 0.4}
+    },
+    {
+      "name": "Holi", "featured": true,
+      "aliases": ["holi gift", "festival of colours", "festival of colors"],
+      "description": "Colourful, cheerful gifts and sweets for the festival of colours",
+      "keywords": ["holi", "colours", "festive", "sweets", "fun", "spring", "celebration"],
+      "category_boosts": {"Festive Hampers": 0.8, "Chocolates": 0.6, "Apparel": 0.6, "Arts & Craft Kits": 0.6, "Organic Wellness": 0.5, "Gift Accessories": 0.3}
+    },
+    {
+      "name": "Christmas", "featured": true,
+      "aliases": ["xmas", "christmas gift", "secret santa"],
+      "description": "Cosy festive gifts and treats for Christmas",
+      "keywords": ["christmas", "festive", "santa", "winter", "cozy", "hamper", "joy"],
+      "category_boosts": {"Festive Hampers": 0.9, "Chocolates": 0.8, "Fragrance & Candles": 0.7, "Soft Toys": 0.7, "Apparel": 0.5, "Curated Gifts": 0.5, "Gift Accessories": 0.4, "Arts & Craft Kits": 0.4}
+    },
+    {
+      "name": "Valentine's Day", "featured": true,
+      "aliases": ["valentines", "valentine day", "val day", "love day"],
+      "description": "Romantic gifts that express love for a partner",
+      "keywords": ["romantic", "love", "couple", "rose", "heart", "surprise", "valentine"],
+      "category_boosts": {"Romantic Gifts": 1.0, "Fresh Flowers": 0.9, "Chocolates": 0.9, "Jewellery": 0.7, "Personalized Gifts": 0.7, "Long-Distance Love Gifts": 0.7, "Fragrance & Candles": 0.6, "Soft Toys": 0.5}
+    },
+    {
+      "name": "Baby Shower", "featured": true,
+      "aliases": ["baby shower gift", "newborn", "new baby", "baby arrival"],
+      "description": "Gentle, cute gifts for a new baby and the parents",
+      "keywords": ["baby", "newborn", "soft", "gentle", "cute", "toys", "parents", "celebration"],
+      "category_boosts": {"Soft Toys": 1.0, "Musical Toys": 0.8, "Organic Wellness": 0.6, "Personalized Gifts": 0.6, "Curated Gifts": 0.4, "Apparel": 0.4}
+    },
+    {
+      "name": "Housewarming", "featured": true,
+      "aliases": ["house warming", "new home", "griha pravesh", "home warming"],
+      "description": "Gifts that make a new home warm, cosy and welcoming",
+      "keywords": ["housewarming", "home", "decor", "cozy", "candle", "fragrance", "eco", "sustainable", "blessing"],
+      "category_boosts": {"Eco Home & Decor": 1.0, "Fragrance & Candles": 0.9, "Upcycled Gifts": 0.7, "Festive Hampers": 0.6, "Fresh Flowers": 0.5, "Gift Cards": 0.4, "Organic Wellness": 0.4}
+    },
+    {
+      "name": "Engagement", "featured": true,
+      "aliases": ["engagement gift", "roka", "ring ceremony", "getting engaged"],
+      "description": "Elegant, romantic gifts for a newly engaged couple",
+      "keywords": ["engagement", "couple", "ring", "romantic", "elegant", "celebration", "commitment"],
+      "category_boosts": {"Jewellery": 1.0, "Romantic Gifts": 0.9, "Fresh Flowers": 0.8, "Personalized Gifts": 0.7, "Chocolates": 0.6, "Festive Hampers": 0.5, "Fragrance & Candles": 0.5, "Watches": 0.4}
+    },
+    {
+      "name": "Mother's Day", "featured": true,
+      "aliases": ["mother day", "mom", "mum", "mothers", "gift for mom", "gift for mother"],
+      "description": "Caring, thoughtful gifts to show appreciation for a mother",
+      "keywords": ["mother", "mom", "love", "care", "appreciation", "wellness", "flowers", "thankful"],
+      "category_boosts": {"Fresh Flowers": 1.0, "Jewellery": 0.8, "Fragrance & Candles": 0.8, "Organic Wellness": 0.8, "Personalized Gifts": 0.7, "Chocolates": 0.7, "Curated Gifts": 0.6, "Apparel": 0.5}
+    },
+    {
+      "name": "Raksha Bandhan", "featured": true,
+      "aliases": ["rakhi", "raksha bandan", "rakshabandhan", "rakhi gift", "brother sister"],
+      "description": "Gifts and sweets celebrating the bond between brothers and sisters",
+      "keywords": ["rakhi", "brother", "sister", "sibling", "bond", "protection", "sweets", "festive"],
+      "category_boosts": {"Festive Hampers": 0.9, "Chocolates": 0.9, "Personalized Gifts": 0.8, "Jewellery": 0.6, "Watches": 0.6, "Gift Cards": 0.5, "Curated Gifts": 0.5, "Apparel": 0.5, "Soft Toys": 0.4}
+    },
+    {
+      "name": "Office Party", "featured": true,
+      "aliases": ["office party gift", "corporate", "corporate gift", "team celebration", "colleague", "colleagues", "work party"],
+      "description": "Professional, practical gifts for colleagues and team celebrations",
+      "keywords": ["office", "corporate", "team", "colleagues", "professional", "stationery", "pens", "desk", "appreciation"],
+      "category_boosts": {"Curated Gifts": 1.0, "Gift Cards": 0.8, "Watches": 0.7, "Festive Hampers": 0.7, "Chocolates": 0.7, "Apparel": 0.5, "Eco Home & Decor": 0.5, "Organic Wellness": 0.5, "Gift Accessories": 0.3}
+    },
+    {
+      "name": "Farewell", "featured": true,
+      "aliases": ["goodbye", "send off", "going away", "farewell gift", "leaving"],
+      "description": "Memorable keepsakes to say goodbye and best wishes",
+      "keywords": ["farewell", "goodbye", "memories", "remember", "colleague", "keepsake", "best wishes"],
+      "category_boosts": {"Personalized Gifts": 0.9, "Curated Gifts": 0.9, "Watches": 0.8, "Milestone Gifts": 0.7, "Chocolates": 0.6, "Gift Cards": 0.5, "Fresh Flowers": 0.5, "Apparel": 0.4}
+    },
+    {
+      "name": "Retirement", "featured": false,
+      "aliases": ["retire", "retiring", "retirement gift"],
+      "description": "Gifts that honour a career and welcome a relaxed new chapter",
+      "keywords": ["retirement", "milestone", "relax", "wellness", "appreciation", "career", "memories", "timepiece"],
+      "category_boosts": {"Watches": 1.0, "Milestone Gifts": 0.9, "Personalized Gifts": 0.8, "Curated Gifts": 0.8, "Organic Wellness": 0.7, "Eco Home & Decor": 0.6, "Fresh Flowers": 0.5, "Fragrance & Candles": 0.5}
+    },
+    {
+      "name": "Graduation", "featured": false,
+      "aliases": ["graduate", "convocation", "graduation gift", "passing out"],
+      "description": "Gifts that celebrate an achievement and a new beginning",
+      "keywords": ["graduation", "achievement", "success", "pen", "study", "milestone", "proud", "new beginning"],
+      "category_boosts": {"Curated Gifts": 1.0, "Watches": 0.8, "Milestone Gifts": 0.8, "Personalized Gifts": 0.7, "Gift Cards": 0.6, "Apparel": 0.5, "Chocolates": 0.4}
+    },
+    {
+      "name": "Thank You", "featured": false,
+      "aliases": ["thanks", "thankyou", "thank you gift", "appreciation", "gratitude"],
+      "description": "Small, warm gifts that say thank you",
+      "keywords": ["thank", "gratitude", "appreciation", "kindness", "gesture", "warm"],
+      "category_boosts": {"Chocolates": 0.9, "Fresh Flowers": 0.8, "Curated Gifts": 0.7, "Fragrance & Candles": 0.7, "Gift Cards": 0.6, "Organic Wellness": 0.6, "Personalized Gifts": 0.5}
+    },
+    {
+      "name": "Get Well Soon", "featured": false,
+      "aliases": ["get well", "recovery", "speedy recovery", "feel better"],
+      "description": "Comforting gifts that bring cheer and care during recovery",
+      "keywords": ["wellness", "recovery", "comfort", "care", "healing", "cheer", "self care", "relax"],
+      "category_boosts": {"Organic Wellness": 1.0, "Fresh Flowers": 0.9, "Curated Gifts": 0.7, "Fragrance & Candles": 0.6, "Soft Toys": 0.5, "Chocolates": 0.5}
+    }
+  ]
+}
