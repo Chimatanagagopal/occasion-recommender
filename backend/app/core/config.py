@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     category_labels_path: str = "data/category_labels.json"
     occasions_path: str = "data/occasions.json"
     occasion_fuzzy_cutoff: float = Field(default=0.82, ge=0.0, le=1.0)
-    recommender_backend: Literal["placeholder", "bm25"] = "bm25"
+    recommender_backend: Literal["placeholder", "bm25", "dense"] = "bm25"
     bm25_k1: float = Field(default=1.5, ge=0.0)
     bm25_b: float = Field(default=0.75, ge=0.0, le=1.0)
     title_weight: int = Field(default=3, ge=1)
@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     ]
     min_description_vowel_ratio: float = 0.2
     min_product_price: float = 1.0
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dimension: int = Field(default=384, ge=1)
+    embedding_batch_size: int = Field(default=32, ge=1)
+    embedding_cache_size: int = Field(default=128, ge=1)
+    embedding_cache_dir: str = ".cache/embeddings"
+    vector_backend: str = "faiss"
+    dense_min_similarity: float = Field(default=0.25, ge=0.0, le=1.0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

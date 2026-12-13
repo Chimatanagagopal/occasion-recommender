@@ -265,3 +265,38 @@ def test_recommender_backend_selection(monkeypatch: pytest.MonkeyPatch) -> None:
     get_recommender.cache_clear()
     assert isinstance(get_recommender(), LexicalRecommender)
     get_recommender.cache_clear()
+
+
+def test_dense_backend_falls_back_to_bm25_when_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dense backend falls back to BM25 when the semantic index fails."""
+    import app.services.recommender.dependencies as dependencies
+
+    class UnavailableSemanticIndex:
+        available = False
+        unavailable_reason = "model load failed"
+
+    catalog = object()
+    resolver = object()
+    index = object()
+    monkeypatch.setattr(dependencies, "get_catalog", lambda: catalog)
+    monkeypatch.setattr(dependencies, "get_occasion_resolver", lambda: resolver)
+    monkeypatch.setattr(dependencies, "get_lexical_index", lambda: index)
+    monkeypatch.setattr(
+        dependencies,
+        "get_semantic_index",
+        lambda: UnavailableSemanticIndex(),
+    )
+    monkeypatch.setattr(
+        dependencies,
+        "get_settings",
+        lambda: Settings(
+            _env_file=None,
+            recommender_backend="dense",
+        ),
+    )
+
+    get_recommender.cache_clear()
+    assert isinstance(get_recommender(), LexicalRecommender)
+    get_recommender.cache_clear()

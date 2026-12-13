@@ -12,6 +12,7 @@ class Product(BaseModel):
     vendor_category_desc: str | None = None
     title: str = ""
     description: str = ""
+    short_description: str = ""
     files: list[str] = Field(default_factory=list)
     brand: str | None = None
     price: float | None = None

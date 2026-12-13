@@ -1,6 +1,7 @@
 """FastAPI application factory and production static-file configuration."""
 
 import logging
+from contextlib import asynccontextmanager
 from time import perf_counter
 from pathlib import Path
 from uuid import uuid4
@@ -18,19 +19,44 @@ from app.core.config import Settings, get_settings
 from app.core.rate_limiter import RateLimiter
 from app.services.catalog import Catalog
 from app.services.occasion_resolver import OccasionResolver
+from app.services.search.semantic_index import get_semantic_index
 
 
 logger = logging.getLogger("app.request")
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Warm the semantic index without preventing app startup."""
+    if app.state.semantic_index is None:
+        started_at = perf_counter()
+        try:
+            app.state.semantic_index = get_semantic_index()
+        except Exception:
+            logger.exception("Semantic index startup warmup failed")
+        else:
+            logger.warning(
+                "Semantic index startup warmup completed in %.2fs",
+                perf_counter() - started_at,
+            )
+    yield
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
+    logging.getLogger("app").setLevel(logging.INFO)
     settings = settings or get_settings()
-    app = FastAPI(title=settings.app_name, version=settings.app_version, debug=False)
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        debug=False,
+        lifespan=lifespan,
+    )
     app.state.settings = settings
     app.state.recommendation_rate_limiter = RateLimiter(
         settings.recommend_rate_limit_per_minute
     )
+    app.state.semantic_index = None
     app.dependency_overrides[get_settings] = lambda: settings
 
     # Validate the occasion knowledge and log merchandising warnings at startup.

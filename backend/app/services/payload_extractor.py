@@ -143,11 +143,10 @@ def extract_product(
         vendor_category_desc = "General"
 
     title = _clean_text(payload.get("title")) or _clean_text(payload.get("name")) or ""
-    description = (
-        _clean_text(payload.get("description"))
-        or _clean_text(payload.get("shortDescription"))
-        or ""
-    )
+    description = _clean_text(payload.get("description")) or ""
+    short_description = _clean_text(payload.get("shortDescription")) or ""
+    if not description:
+        description = short_description
     files = _extract_file_urls(payload.get("files"))
     if not files:
         files = _extract_file_urls([payload.get("mainImage")])
@@ -166,6 +165,7 @@ def extract_product(
         vendor_category_desc=vendor_category_desc,
         title=title,
         description=description,
+        short_description=short_description,
         files=files,
         brand=_clean_text(payload.get("brand")),
         price=_clean_number(payload.get("price")),

@@ -52,6 +52,15 @@ class FailingRecommender:
         raise RuntimeError("private internal traceback detail")
 
 
+class SemanticIndexStub:
+    """Semantic-index stub used by route tests."""
+
+    available = False
+    unavailable_reason = None
+    embeddings_source = "computed"
+    vector_backend = "faiss"
+
+
 def _create_client(
     directory: Path,
     rate_limit: int = 30,
@@ -139,6 +148,7 @@ def _create_client(
     )
     catalog = Catalog(settings)
     app = create_app(settings)
+    app.state.semantic_index = SemanticIndexStub()
     app.dependency_overrides[get_catalog] = lambda: catalog
     app.dependency_overrides[get_occasion_resolver] = lambda: OccasionResolver(
         settings.occasions_path,
@@ -179,6 +189,11 @@ def test_health_endpoint_and_request_id(api_client: TestClient) -> None:
         "catalog_size": 3,
         "recommender_name": "token_overlap_placeholder",
         "version": "1.0.0",
+        "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+        "vector_backend": "faiss",
+        "semantic_available": False,
+        "degraded_reason": None,
+        "embeddings_source": "computed",
     }
     assert response.headers["X-Request-ID"]
 
