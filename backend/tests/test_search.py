@@ -13,6 +13,7 @@ from app.services.catalog import Catalog
 from app.services.recommender.dependencies import get_recommender
 from app.services.recommender.lexical import LexicalRecommender
 from app.services.recommender.placeholder import PlaceholderRecommender
+from app.services.ranking.hybrid import HybridRecommender
 from app.services.search.documents import build_document
 from app.services.search.lexical_index import LexicalIndex
 from app.services.search.query_builder import build_query_tokens
@@ -69,6 +70,10 @@ def _catalog(
 def test_tokenizer_handles_stopwords_accents_and_apostrophes() -> None:
     """Tokenization strips accents, apostrophes, stopwords, and short tokens."""
     assert tokenize("The Café's gift for our A") == ["cafe", "gift"]
+    assert tokenize(
+        "or as at be we you can will all from so if no not but more any "
+        "has have was were"
+    ) == []
 
 
 def test_light_stemmer_limits() -> None:
@@ -300,3 +305,34 @@ def test_dense_backend_falls_back_to_bm25_when_unavailable(
     get_recommender.cache_clear()
     assert isinstance(get_recommender(), LexicalRecommender)
     get_recommender.cache_clear()
+
+
+def test_default_backend_selects_hybrid(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The default backend wires the hybrid recommender without model startup."""
+    from types import SimpleNamespace
+
+    import app.services.recommender.dependencies as dependencies
+
+    monkeypatch.setattr(dependencies, "get_catalog", lambda: object())
+    monkeypatch.setattr(
+        dependencies,
+        "get_occasion_resolver",
+        lambda: SimpleNamespace(occasions=[]),
+    )
+    monkeypatch.setattr(dependencies, "get_lexical_index", lambda: object())
+    monkeypatch.setattr(
+        dependencies,
+        "get_semantic_index",
+        lambda: SimpleNamespace(available=False),
+    )
+    monkeypatch.setattr(
+        dependencies,
+        "get_settings",
+        lambda: Settings(_env_file=None),
+    )
+
+    get_recommender.cache_clear()
+    recommender = get_recommender()
+    get_recommender.cache_clear()
+
+    assert isinstance(recommender, HybridRecommender)

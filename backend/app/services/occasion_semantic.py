@@ -115,5 +115,7 @@ class SemanticOccasionFallback:
             description=entry.description,
             keywords=entry.keywords,
             category_boosts=entry.category_boosts,
+            exclusive=entry.exclusive,
+            related=entry.related,
             alternatives=alternatives,
         )

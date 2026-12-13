@@ -42,6 +42,8 @@ def _profile(entry: OccasionEntry, matched_by: str, confidence: float,
         description=entry.description,
         keywords=entry.keywords,
         category_boosts=entry.category_boosts,
+        exclusive=entry.exclusive,
+        related=entry.related,
         alternatives=alternatives or [],
     )
 
@@ -79,6 +81,11 @@ class OccasionResolver:
         ]
 
     @property
+    def occasions(self) -> list[OccasionEntry]:
+        """Return the validated occasion entries used by this resolver."""
+        return list(self._knowledge.occasions)
+
+    @property
     def semantic_fallback_enabled(self) -> bool:
         """Report whether a semantic fallback is attached and available."""
         if self._fallback is None:
@@ -110,6 +117,8 @@ class OccasionResolver:
                 description=self._generic.description,
                 keywords=self._generic.keywords,
                 category_boosts=self._generic.category_boosts,
+                exclusive=self._generic.exclusive,
+                related=self._generic.related,
                 alternatives=[],
             )
 

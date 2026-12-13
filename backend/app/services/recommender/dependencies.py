@@ -7,11 +7,12 @@ from app.core.config import get_settings
 from app.services.catalog import get_catalog
 from app.services.occasion_resolver import get_occasion_resolver
 from app.services.recommender.base import Recommender
+from app.services.recommender.dense import DenseRecommender
 from app.services.recommender.lexical import LexicalRecommender
 from app.services.recommender.placeholder import PlaceholderRecommender
-from app.services.recommender.dense import DenseRecommender
-from app.services.search.semantic_index import get_semantic_index
+from app.services.ranking.hybrid import HybridRecommender
 from app.services.search.lexical_index import get_lexical_index
+from app.services.search.semantic_index import get_semantic_index
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,14 @@ def get_recommender() -> Recommender:
     catalog = get_catalog()
     if settings.recommender_backend == "placeholder":
         return PlaceholderRecommender(catalog)
+    if settings.recommender_backend == "hybrid":
+        return HybridRecommender(
+            resolver=get_occasion_resolver(),
+            lexical_index=get_lexical_index(),
+            semantic_index=get_semantic_index(),
+            catalog=catalog,
+            settings=settings,
+        )
     if settings.recommender_backend == "dense":
         semantic_index = get_semantic_index()
         if semantic_index.available:

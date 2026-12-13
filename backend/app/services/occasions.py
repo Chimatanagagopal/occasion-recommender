@@ -117,6 +117,19 @@ def load_occasions(
                     "must be between 0 and 1"
                 )
 
+    known_names = {
+        normalize_occasion_text(occasion.name)
+        for occasion in knowledge.occasions
+    }
+    for occasion in [knowledge.generic, *knowledge.occasions]:
+        for related_name in occasion.related:
+            if normalize_occasion_text(related_name) not in known_names:
+                logger.warning(
+                    "Occasion '%s' references unknown related occasion '%s'.",
+                    occasion.name,
+                    related_name,
+                )
+
     for category, weight in knowledge.generic.category_boosts.items():
         if not 0.0 <= weight <= 1.0:
             raise ValueError(

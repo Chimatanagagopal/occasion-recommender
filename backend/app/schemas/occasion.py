@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field, computed_field
 class OccasionEntry(BaseModel):
     """One occasion in the merchandising knowledge file.
 
-    category_boosts is an optional merchandising override: later retrieval
-    modules may also infer category fit automatically when it is empty.
+    Category boosts provide merchandising overrides; related occasions exempt
+    each other from the named-for penalty.
     """
 
     name: str
@@ -21,6 +21,8 @@ class OccasionEntry(BaseModel):
         default_factory=dict,
         description="Optional category-label weights from 0.0 to 1.0.",
     )
+    exclusive: bool = False
+    related: list[str] = Field(default_factory=list)
 
 
 class OccasionProfile(BaseModel):
@@ -35,6 +37,8 @@ class OccasionProfile(BaseModel):
     description: str
     keywords: list[str]
     category_boosts: dict[str, float]
+    exclusive: bool = False
+    related: list[str] = Field(default_factory=list)
     alternatives: list[str] = Field(default_factory=list)
 
     @computed_field

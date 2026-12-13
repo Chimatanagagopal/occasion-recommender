@@ -10,7 +10,11 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.services.catalog import Catalog, get_catalog
-from app.services.recommender.base import ScoredProduct
+from app.schemas.product import Product
+from app.services.recommender.base import (
+    RecommendationSignals,
+    ScoredProduct,
+)
 from app.services.recommender.dependencies import get_recommender
 from app.services.recommender.lexical import LexicalRecommender
 from app.services.recommender.placeholder import PlaceholderRecommender
@@ -50,6 +54,45 @@ class FailingRecommender:
     def recommend(self, occasion: str, limit: int) -> list[ScoredProduct]:
         """Raise an error to verify sanitized server-error responses."""
         raise RuntimeError("private internal traceback detail")
+
+
+class DebuggableRecommender:
+    """Stub recommender that exposes one ranking signal breakdown."""
+
+    name = "hybrid"
+
+    def __init__(self, product) -> None:
+        self._product = product
+
+    def recommend(self, occasion: str, limit: int) -> list[ScoredProduct]:
+        """Return the stub product through the regular response path."""
+        return [
+            ScoredProduct(
+                product=self._product,
+                score=0.75,
+                reasons=["Matches: birthday"],
+            )
+        ][:limit]
+
+    def recommend_with_signals(
+        self,
+        occasion: str,
+        limit: int,
+    ) -> list[tuple[ScoredProduct, RecommendationSignals]]:
+        """Return a product and its debug breakdown."""
+        return [
+            (
+                self.recommend(occasion, limit)[0],
+                RecommendationSignals(
+                    lexical=0.5,
+                    dense=0.8,
+                    category_fit=0.6,
+                    title_match=1.0,
+                    penalties={"out_of_stock": 0.7},
+                    final=0.75,
+                ),
+            )
+        ][:limit]
 
 
 class SemanticIndexStub:
@@ -201,6 +244,7 @@ def test_health_endpoint_and_request_id(api_client: TestClient) -> None:
         "vector_backend_requested": "faiss",
         "vector_fallback_reason": None,
         "pinecone_key_configured": False,
+        "hybrid_mode": "lexical_only",
         "occasion_fallback": "disabled",
     }
     assert response.headers["X-Request-ID"]
@@ -274,6 +318,43 @@ def test_bm25_api_response_shape_is_unchanged(tmp_path: Path) -> None:
     assert body["total"] == 1
     assert body["results"][0]["product"]["product_id"] == "p1"
     assert body["results"][0]["reasons"] == ["Matched: birthday"]
+
+
+def test_debug_flag_adds_signals_without_changing_default_response(
+    tmp_path: Path,
+) -> None:
+    """Debug requests add signal details while normal responses stay unchanged."""
+    catalog_client = _create_client(
+        tmp_path,
+        recommender=DebuggableRecommender(
+            Product(product_id="p1", title="Birthday Flower Bouquet")
+        ),
+    )
+    with catalog_client as client:
+        standard = client.post(
+            "/api/recommend",
+            json={"occasion": "Birthday"},
+        )
+        detailed = client.post(
+            "/api/recommend?debug=true",
+            json={"occasion": "Birthday"},
+        )
+
+    assert standard.status_code == 200
+    assert set(standard.json()["results"][0]) == {
+        "product",
+        "score",
+        "reasons",
+    }
+    assert detailed.status_code == 200
+    assert detailed.json()["results"][0]["signals"] == {
+        "lexical": 0.5,
+        "dense": 0.8,
+        "category_fit": 0.6,
+        "title_match": 1.0,
+        "penalties": {"out_of_stock": 0.7},
+        "final": 0.75,
+    }
 
 
 def test_recommendation_empty_result_is_success(api_client: TestClient) -> None:

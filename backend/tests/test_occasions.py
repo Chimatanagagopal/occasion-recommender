@@ -191,6 +191,32 @@ def test_out_of_range_weight_fails(tmp_path: Path) -> None:
         load_occasions(path)
 
 
+def test_related_names_warn_when_unknown_but_do_not_fail(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Related occasion names are validated with warnings rather than errors."""
+    birthday = _occasion("Birthday", ["bday"])
+    birthday["related"] = ["Wedding", "Unknown Occasion"]
+    path = _write_knowledge(
+        tmp_path,
+        _knowledge(
+            [
+                birthday,
+                _occasion("Wedding", ["marriage"]),
+            ]
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        knowledge = load_occasions(path)
+
+    assert knowledge.occasions[0].related == ["Wedding", "Unknown Occasion"]
+    assert "references unknown related occasion 'Unknown Occasion'" in caplog.text
+    resolver = OccasionResolver(path, knowledge=knowledge)
+    assert resolver.resolve("bday").related == ["Wedding", "Unknown Occasion"]
+
+
 def test_unknown_category_only_warns(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

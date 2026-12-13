@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,11 +21,41 @@ class Settings(BaseSettings):
     category_labels_path: str = "data/category_labels.json"
     occasions_path: str = "data/occasions.json"
     occasion_fuzzy_cutoff: float = Field(default=0.82, ge=0.0, le=1.0)
-    recommender_backend: Literal["placeholder", "bm25", "dense"] = "bm25"
+    recommender_backend: Literal["placeholder", "bm25", "dense", "hybrid"] = "hybrid"
     bm25_k1: float = Field(default=1.5, ge=0.0)
     bm25_b: float = Field(default=0.75, ge=0.0, le=1.0)
     title_weight: int = Field(default=3, ge=1)
     category_weight: int = Field(default=2, ge=1)
+    generic_terms: list[str] = [
+        "gift",
+        "gifts",
+        "celebration",
+        "celebrate",
+        "luxury",
+        "special",
+        "premium",
+        "perfect",
+        "thoughtful",
+        "elegant",
+        "beautiful",
+        "curated",
+    ]
+    candidate_pool: int = Field(default=30, ge=1)
+    dense_floor: float = Field(default=0.20, ge=0.0, le=1.0)
+    dense_ceil: float = Field(default=0.70, ge=0.0, le=1.0)
+    auto_category_cap: float = Field(default=0.6, ge=0.0, le=1.0)
+    w_dense: float = Field(default=0.35, ge=0.0)
+    w_lex: float = Field(default=0.20, ge=0.0)
+    w_category: float = Field(default=0.30, ge=0.0)
+    w_title: float = Field(default=0.15, ge=0.0)
+    conflict_penalty: float = Field(default=0.35, ge=0.0, le=1.0)
+    named_other_penalty: float = Field(default=0.6, ge=0.0, le=1.0)
+    low_quality_penalty: float = Field(default=0.9, ge=0.0, le=1.0)
+    out_of_stock_penalty: float = Field(default=0.7, ge=0.0, le=1.0)
+    unknown_min_similarity: float = Field(default=0.35, ge=-1.0, le=1.0)
+    min_final_score: float = Field(default=0.25, ge=0.0, le=1.0)
+    mmr_lambda: float = Field(default=0.25, ge=0.0, le=1.0)
+    category_repeat_penalty: float = Field(default=0.08, ge=0.0, le=1.0)
     recommend_rate_limit_per_minute: int = Field(default=30, ge=1)
     required_product_status: str = "ACTIVE"
     require_approved_products: bool = True
@@ -53,6 +83,13 @@ class Settings(BaseSettings):
     pinecone_cloud: str = "aws"
     pinecone_region: str = "us-east-1"
     pinecone_ready_timeout_seconds: float = Field(default=120.0, gt=0.0)
+
+    @model_validator(mode="after")
+    def validate_dense_similarity_range(self) -> "Settings":
+        """Require a non-empty interval for dense similarity scaling."""
+        if self.dense_ceil <= self.dense_floor:
+            raise ValueError("DENSE_CEIL must be greater than DENSE_FLOOR")
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",

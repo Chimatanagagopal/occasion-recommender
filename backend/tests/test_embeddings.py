@@ -250,6 +250,31 @@ def test_semantic_index_degraded_mode(tmp_path: Path) -> None:
     assert index.search("birthday", 5) == []
 
 
+def test_semantic_index_exposes_cached_product_vectors_and_centroids(
+    tmp_path: Path,
+) -> None:
+    """Hybrid consumers reuse the index matrix and its category centroid."""
+    catalog, _ = _catalog(
+        tmp_path,
+        [_payload("p1", "Birthday Journal", "A useful journal for a birthday.")],
+    )
+    index = SemanticIndex(
+        catalog=catalog,
+        embedder=FakeEmbedder(dimension=8),
+        cache_dir=str(tmp_path / "cache"),
+        query_cache_size=2,
+    )
+
+    vectors = index.get_product_embeddings()
+    centroids = index.get_category_centroids()
+
+    assert index.available
+    assert index.get_product_ids() == ["p1"]
+    assert vectors.shape == (1, 8)
+    assert not vectors.flags.writeable
+    assert np.allclose(centroids["Curated Gifts"], vectors[0])
+
+
 def test_dense_recommender_threshold_filtering(tmp_path: Path) -> None:
     """Dense ranking excludes hits below the configured threshold."""
     catalog, _ = _catalog(

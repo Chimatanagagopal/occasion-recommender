@@ -47,6 +47,9 @@ async def health_check(
         "vector_backend_requested": semantic_index.vector_backend_requested,
         "vector_fallback_reason": semantic_index.vector_fallback_reason,
         "pinecone_key_configured": semantic_index.pinecone_key_configured,
+        "hybrid_mode": (
+            "full" if semantic_index.available else "lexical_only"
+        ),
         "occasion_fallback": (
             "semantic" if occasion_resolver.semantic_fallback_enabled else "disabled"
         ),
