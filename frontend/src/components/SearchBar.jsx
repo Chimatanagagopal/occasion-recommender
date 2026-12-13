@@ -7,44 +7,66 @@ export function SearchBar({ value, onChange, onSubmit, onClear }) {
 
   return (
     <form
-      className="flex flex-col gap-3 sm:flex-row"
+      className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-end"
       role="search"
       onSubmit={handleSubmit}
     >
-      <div className="relative min-w-0 flex-1">
+      <div className="min-w-0 flex-1">
         <label
-          className="mb-2 block text-sm font-semibold text-slate-800"
+          className="mb-2 block text-sm font-bold text-slate-800"
           htmlFor="occasion"
         >
-          What's the occasion?
+          What&apos;s the occasion?
         </label>
-        <input
-          autoComplete="off"
-          className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus-visible:border-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2"
-          id="occasion"
-          maxLength={100}
-          name="occasion"
-          onChange={(event) => onChange(event.currentTarget.value)}
-          placeholder="Try Birthday, Wedding or Diwali"
-          type="text"
-          value={value}
-        />
-        {value.length > 0 && (
-          <button
-            aria-label="Clear occasion"
-            className="absolute right-3 top-[2.65rem] grid size-8 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2"
-            onClick={onClear}
-            type="button"
+        <div className="relative">
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-violet-500"
+            fill="none"
+            viewBox="0 0 24 24"
           >
-            <span aria-hidden="true">×</span>
-          </button>
-        )}
+            <circle
+              cx="10.8"
+              cy="10.8"
+              r="6.8"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
+            <path
+              d="m16 16 4 4"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeWidth="1.8"
+            />
+          </svg>
+          <input
+            autoComplete="off"
+            className="min-h-14 w-full rounded-2xl border border-violet-200 bg-white py-3 pl-12 pr-12 text-base text-slate-950 shadow-card outline-none placeholder:text-slate-400 transition-shadow duration-200 focus-visible:border-violet-500 focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
+            id="occasion"
+            maxLength={100}
+            name="occasion"
+            onChange={(event) => onChange(event.currentTarget.value)}
+            placeholder="Try Birthday, Wedding or Diwali"
+            type="text"
+            value={value}
+          />
+          {value.length > 0 && (
+            <button
+              aria-label="Clear occasion"
+              className="absolute right-2 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-xl text-slate-500 transition-colors duration-200 hover:bg-violet-50 hover:text-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2 motion-reduce:transition-none"
+              onClick={onClear}
+              type="button"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
+        </div>
       </div>
       <button
-        className="min-h-12 self-end rounded-xl bg-indigo-700 px-6 py-3 font-semibold text-white shadow-sm transition-colors hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2 motion-reduce:transition-none"
+        className="min-h-14 rounded-2xl bg-violet-700 px-7 py-3 font-bold text-white shadow-soft transition duration-200 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lift focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300 focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         type="submit"
       >
-        Search
+        Search gifts
       </button>
     </form>
   )

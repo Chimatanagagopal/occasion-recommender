@@ -10,7 +10,7 @@ export function ErrorState({ error, onRetry }) {
 
   return (
     <div
-      className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center"
+      className="rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-card"
       role="alert"
     >
       <h2 className="text-lg font-semibold text-rose-950">{heading}</h2>
@@ -18,7 +18,7 @@ export function ErrorState({ error, onRetry }) {
         {error?.message || 'Please try your search again.'}
       </p>
       <button
-        className="mt-5 rounded-lg bg-rose-800 px-4 py-2 font-semibold text-white hover:bg-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-800 focus-visible:ring-offset-2"
+        className="mt-5 rounded-xl bg-violet-700 px-5 py-2.5 font-semibold text-white transition-colors duration-200 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 focus-visible:ring-offset-2 motion-reduce:transition-none"
         onClick={onRetry}
         type="button"
       >

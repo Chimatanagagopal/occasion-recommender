@@ -11,6 +11,7 @@ const idleState = {
   status: 'idle',
   results: [],
   total: 0,
+  understood: null,
   error: null,
 }
 
@@ -85,6 +86,7 @@ export function useRecommendations(
             status: response.results.length === 0 ? 'empty' : 'success',
             results: response.results,
             total: response.total,
+            understood: response.understood,
             error: null,
             occasion: normalizedOccasion,
             attempt,
@@ -135,6 +137,7 @@ export function useRecommendations(
     status: visibleState.status,
     results: visibleState.results,
     total: visibleState.total,
+    understood: visibleState.understood,
     error: visibleState.error,
     refetch,
   }

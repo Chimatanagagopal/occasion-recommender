@@ -59,10 +59,6 @@ async function request(path, { method = 'GET', body, signal } = {}) {
   return payload
 }
 
-export function getHealth() {
-  return request('/health')
-}
-
 export function getOccasions() {
   return request('/occasions')
 }
@@ -71,6 +67,34 @@ export function getCategories() {
   return request('/categories')
 }
 
+/**
+ * @param {{ occasion: string, limit?: number }} requestBody
+ * @param {{ signal?: AbortSignal }} options
+ * @returns {Promise<{
+ *   occasion: string,
+ *   total: number,
+ *   understood: {
+ *     name: string | null,
+ *     matched_by: string,
+ *     confidence: number,
+ *     matched_text: string,
+ *     alternatives: string[],
+ *     known: boolean
+ *   },
+ *   results: Array<{
+ *     product: object,
+ *     score: number,
+ *     reasons: string[],
+ *     explanation: {
+ *       lexical: number,
+ *       dense: number,
+ *       category_fit: number,
+ *       title_match: number,
+ *       strength: 'strong' | 'good' | 'weak'
+ *     }
+ *   }>
+ * }>}
+ */
 export function recommend({ occasion, limit = 12 }, { signal } = {}) {
   return request('/recommend', {
     method: 'POST',

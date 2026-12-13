@@ -1,7 +1,8 @@
 export function IdleState() {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
-      <p className="text-lg font-semibold text-slate-800">
+    <div className="rounded-2xl border border-dashed border-violet-200 bg-white/80 px-6 py-10 text-center shadow-sm">
+      <span aria-hidden="true" className="text-4xl">🎁</span>
+      <p className="mt-3 text-lg font-bold text-slate-900">
         Find a gift for a special moment
       </p>
       <p className="mt-2 text-sm text-slate-700">
