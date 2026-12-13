@@ -281,6 +281,25 @@ def test_health_endpoint_and_request_id(api_client: TestClient) -> None:
     assert response.headers["X-Request-ID"]
 
 
+def test_frontend_dist_path_can_be_overridden(tmp_path: Path) -> None:
+    """The configured frontend directory is mounted at the app root."""
+    frontend_directory = tmp_path / "frontend"
+    frontend_directory.mkdir()
+    (frontend_directory / "index.html").write_text(
+        "<!doctype html><title>Configured frontend</title>",
+        encoding="utf-8",
+    )
+
+    with _create_client(
+        tmp_path,
+        settings_overrides={"frontend_dist_path": str(frontend_directory)},
+    ) as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Configured frontend" in response.text
+
+
 def test_products_paging_and_category_filter(api_client: TestClient) -> None:
     """Product listing paginates results and filters category labels."""
     page = api_client.get("/api/products?limit=1&offset=1")

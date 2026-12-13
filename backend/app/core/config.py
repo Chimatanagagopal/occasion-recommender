@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
     app_version: str = "1.0.0"
+    frontend_dist_path: str | None = None
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     catalog_path: str = "data/products.json"
     category_labels_path: str = "data/category_labels.json"

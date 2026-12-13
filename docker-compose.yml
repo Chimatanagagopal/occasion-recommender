@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    # Image defaults apply when absent; set PINECONE_API_KEY and VECTOR_BACKEND=pinecone in backend/.env to enable Pinecone.
+    env_file:
+      - path: ./backend/.env
+        required: false
+    restart: unless-stopped

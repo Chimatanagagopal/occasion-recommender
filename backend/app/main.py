@@ -163,7 +163,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(products.router)
     app.include_router(occasions.router)
 
-    frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    frontend_dist = (
+        Path(settings.frontend_dist_path)
+        if settings.frontend_dist_path
+        else Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    )
     if frontend_dist.is_dir():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 
