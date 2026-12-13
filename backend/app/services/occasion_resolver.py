@@ -2,19 +2,31 @@
 
 from difflib import SequenceMatcher
 from functools import lru_cache
+from collections import OrderedDict
 from pathlib import Path
+from threading import RLock
 from typing import Protocol
 
 from app.core.config import get_settings
 from app.schemas.occasion import OccasionEntry, OccasionProfile
 from app.services.catalog import Catalog, get_catalog
-from app.services.occasions import load_occasions, normalize_occasion_text
+from app.services.occasions import (
+    OccasionKnowledge,
+    load_occasions,
+    normalize_occasion_text,
+)
+from app.services.occasion_semantic import SemanticOccasionFallback
+from app.services.search.semantic_index import get_semantic_index
 
 
 class FallbackStrategy(Protocol):
     """Optional semantic fallback tried before the generic profile."""
 
-    def resolve(self, query: str) -> OccasionProfile | None:
+    def resolve_fallback(
+        self,
+        normalised_query: str,
+        raw_query: str,
+    ) -> OccasionProfile | None:
         """Return a resolved profile or None when it cannot infer an occasion."""
         ...
 
@@ -43,13 +55,19 @@ class OccasionResolver:
         fuzzy_cutoff: float = 0.82,
         catalog: Catalog | None = None,
         fallback: FallbackStrategy | None = None,
+        knowledge: OccasionKnowledge | None = None,
     ) -> None:
         """Load knowledge and configure the resolver and optional fallback."""
         catalog_categories = catalog.categories() if catalog is not None else ()
-        self._knowledge = load_occasions(occasions_path, catalog_categories)
+        self._knowledge = knowledge or load_occasions(
+            occasions_path,
+            catalog_categories,
+        )
         self._generic = self._knowledge.generic
         self._fuzzy_cutoff = fuzzy_cutoff
         self._fallback = fallback
+        self._profile_cache: OrderedDict[str, OccasionProfile] = OrderedDict()
+        self._cache_lock = RLock()
 
     @property
     def featured_names(self) -> list[str]:
@@ -60,14 +78,51 @@ class OccasionResolver:
             if occasion.featured
         ]
 
+    @property
+    def semantic_fallback_enabled(self) -> bool:
+        """Report whether a semantic fallback is attached and available."""
+        if self._fallback is None:
+            return False
+        available = getattr(self._fallback, "is_available", None)
+        if isinstance(available, bool):
+            return available
+        is_available = getattr(self._fallback, "is_available", None)
+        return bool(is_available()) if callable(is_available) else True
+
     def resolve(self, query: str) -> OccasionProfile:
         """Resolve a query, caching the normalized query result."""
         normalized = normalize_occasion_text(query)
-        return self._resolve_normalized(normalized)
+        with self._cache_lock:
+            cached = self._profile_cache.get(normalized)
+            if cached is not None:
+                self._profile_cache.move_to_end(normalized)
+                return cached
+
+        profile = self._resolve_normalized(normalized)
+        if profile is None and self._fallback is not None:
+            profile = self._fallback.resolve_fallback(normalized, query)
+        if profile is None:
+            profile = OccasionProfile(
+                name=self._generic.name,
+                matched_by="none",
+                confidence=0.0,
+                matched_text=normalized,
+                description=self._generic.description,
+                keywords=self._generic.keywords,
+                category_boosts=self._generic.category_boosts,
+                alternatives=[],
+            )
+
+        with self._cache_lock:
+            self._profile_cache[normalized] = profile
+            self._profile_cache.move_to_end(normalized)
+            while len(self._profile_cache) > 1024:
+                self._profile_cache.popitem(last=False)
+        return profile
 
     @lru_cache(maxsize=1024)
-    def _resolve_normalized(self, normalized: str) -> OccasionProfile:
-        """Run resolution against an already-normalized query."""
+    def _resolve_normalized(self, normalized: str) -> OccasionProfile | None:
+        """Resolve exact, alias, contains, or fuzzy matches using normalized text."""
         for entry in self._knowledge.occasions:
             if normalize_occasion_text(entry.name) == normalized:
                 return _profile(entry, "exact", 1.0, entry.name)
@@ -145,21 +200,7 @@ class OccasionResolver:
                     phrase,
                 )
 
-        if self._fallback is not None:
-            fallback_profile = self._fallback.resolve(normalized)
-            if fallback_profile is not None:
-                return fallback_profile
-
-        return OccasionProfile(
-            name=self._generic.name,
-            matched_by="none",
-            confidence=0.0,
-            matched_text=normalized,
-            description=self._generic.description,
-            keywords=self._generic.keywords,
-            category_boosts=self._generic.category_boosts,
-            alternatives=[],
-        )
+        return None
 
 
 def escape_phrase(phrase: str) -> str:
@@ -173,8 +214,21 @@ def get_occasion_resolver() -> OccasionResolver:
     """Return the process-cached occasion resolver."""
     settings = get_settings()
     catalog = get_catalog()
+    semantic_index = get_semantic_index()
+    knowledge = load_occasions(
+        settings.occasions_path,
+        catalog_categories=catalog.categories(),
+    )
+    fallback = SemanticOccasionFallback(
+        knowledge.occasions,
+        semantic_index.embedder,
+        threshold=settings.occasion_semantic_threshold,
+        is_available=lambda: semantic_index.available,
+    )
     return OccasionResolver(
         settings.occasions_path,
         fuzzy_cutoff=settings.occasion_fuzzy_cutoff,
         catalog=catalog,
+        fallback=fallback,
+        knowledge=knowledge,
     )

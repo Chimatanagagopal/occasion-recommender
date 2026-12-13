@@ -6,6 +6,10 @@ from app.core.config import Settings, get_settings
 from app.services.catalog import Catalog, get_catalog
 from app.services.recommender.base import Recommender
 from app.services.recommender.dependencies import get_recommender
+from app.services.occasion_resolver import (
+    OccasionResolver,
+    get_occasion_resolver,
+)
 
 router = APIRouter(prefix="/api", tags=["health"])
 
@@ -15,6 +19,7 @@ async def health_check(
     request: Request,
     catalog: Catalog = Depends(get_catalog),
     recommender: Recommender = Depends(get_recommender),
+    occasion_resolver: OccasionResolver = Depends(get_occasion_resolver),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str | int | bool | None]:
     """Return service status and the active catalog/recommender metadata."""
@@ -39,4 +44,10 @@ async def health_check(
         "semantic_available": semantic_index.available,
         "degraded_reason": unavailable_reason,
         "embeddings_source": semantic_index.embeddings_source,
+        "vector_backend_requested": semantic_index.vector_backend_requested,
+        "vector_fallback_reason": semantic_index.vector_fallback_reason,
+        "pinecone_key_configured": semantic_index.pinecone_key_configured,
+        "occasion_fallback": (
+            "semantic" if occasion_resolver.semantic_fallback_enabled else "disabled"
+        ),
     }

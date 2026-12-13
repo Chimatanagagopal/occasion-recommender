@@ -3,6 +3,7 @@
 import json
 import logging
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -247,6 +248,7 @@ def test_featured_api_shape_is_unchanged(tmp_path: Path) -> None:
     )
     catalog = Catalog(settings)
     app = create_app(settings)
+    app.state.semantic_index = SimpleNamespace(available=False)
     app.dependency_overrides[get_catalog] = lambda: catalog
     app.dependency_overrides[get_occasion_resolver] = lambda: OccasionResolver(
         occasions_path,
@@ -278,6 +280,7 @@ def test_resolve_endpoint_empty_query_has_standard_error(tmp_path: Path) -> None
     )
     catalog = Catalog(settings)
     app = create_app(settings)
+    app.state.semantic_index = SimpleNamespace(available=False)
     app.dependency_overrides[get_catalog] = lambda: catalog
     app.dependency_overrides[get_occasion_resolver] = lambda: OccasionResolver(
         occasions_path,

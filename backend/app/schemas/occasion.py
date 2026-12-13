@@ -27,7 +27,9 @@ class OccasionProfile(BaseModel):
     """Resolved occasion information used by retrieval and query modules."""
 
     name: str
-    matched_by: Literal["exact", "alias", "fuzzy", "contains", "none"]
+    matched_by: Literal[
+        "exact", "alias", "fuzzy", "contains", "semantic", "none"
+    ]
     confidence: float = Field(ge=0.0, le=1.0)
     matched_text: str
     description: str

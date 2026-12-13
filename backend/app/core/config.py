@@ -44,8 +44,15 @@ class Settings(BaseSettings):
     embedding_batch_size: int = Field(default=32, ge=1)
     embedding_cache_size: int = Field(default=128, ge=1)
     embedding_cache_dir: str = ".cache/embeddings"
-    vector_backend: str = "faiss"
+    vector_backend: Literal["faiss", "pinecone"] = "faiss"
     dense_min_similarity: float = Field(default=0.25, ge=0.0, le=1.0)
+    occasion_semantic_threshold: float = Field(default=0.40, ge=0.0, le=1.0)
+    pinecone_api_key: str = Field(default="", repr=False, exclude=True)
+    pinecone_index: str = "occasion-products"
+    pinecone_namespace: str = "products"
+    pinecone_cloud: str = "aws"
+    pinecone_region: str = "us-east-1"
+    pinecone_ready_timeout_seconds: float = Field(default=120.0, gt=0.0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

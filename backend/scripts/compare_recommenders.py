@@ -27,6 +27,16 @@ QUERIES = (
     "baby naming ceremony",
     "xyzzy",
 )
+RESOLUTION_QUERIES = (
+    "baby naming ceremony",
+    "retirement party",
+    "farewell to my boss",
+    "anniversary dinner",
+    "xyzzy",
+    "asdf",
+    "Rakhi",
+    "birthdy",
+)
 
 
 def _print_results(label: str, results: list) -> None:
@@ -89,6 +99,15 @@ def main() -> None:
             print("Dense raw similarities (top 3)")
             profile = resolver.resolve(query)
             _print_dense_similarities(query, profile, semantic_index)
+
+    print("\n=== Occasion resolution ===")
+    for query in RESOLUTION_QUERIES:
+        profile = resolver.resolve(query)
+        alternatives = ", ".join(profile.alternatives) or "(none)"
+        print(
+            f"{query}: name={profile.name}, matched_by={profile.matched_by}, "
+            f"confidence={profile.confidence:.3f}, alternatives={alternatives}"
+        )
 
 
 if __name__ == "__main__":

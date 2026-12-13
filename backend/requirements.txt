@@ -6,5 +6,6 @@ rank-bm25==0.2.2
 sentence-transformers==6.3.0
 faiss-cpu==1.16.1
 numpy==2.5.5
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.15.0+cpu
+# Install CPU torch first with:
+# pip install --index-url https://download.pytorch.org/whl/cpu torch
+pinecone==11.0.0

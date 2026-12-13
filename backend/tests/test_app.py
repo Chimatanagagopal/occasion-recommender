@@ -59,6 +59,10 @@ class SemanticIndexStub:
     unavailable_reason = None
     embeddings_source = "computed"
     vector_backend = "faiss"
+    vector_backend_requested = "faiss"
+    vector_fallback_reason = None
+    pinecone_key_configured = False
+    embedder = None
 
 
 def _create_client(
@@ -194,6 +198,10 @@ def test_health_endpoint_and_request_id(api_client: TestClient) -> None:
         "semantic_available": False,
         "degraded_reason": None,
         "embeddings_source": "computed",
+        "vector_backend_requested": "faiss",
+        "vector_fallback_reason": None,
+        "pinecone_key_configured": False,
+        "occasion_fallback": "disabled",
     }
     assert response.headers["X-Request-ID"]
 

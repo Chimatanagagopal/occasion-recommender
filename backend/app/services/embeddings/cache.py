@@ -47,7 +47,7 @@ class EmbeddingCache:
         """Create a cache rooted at the supplied directory."""
         self._cache_dir = Path(cache_dir)
 
-    def _key(self, model_name: str, catalog: Catalog) -> str:
+    def catalog_hash(self, model_name: str, catalog: Catalog) -> str:
         """Hash the model and every product identifier/text pair."""
         products = [
             (str(product.product_id), build_embedding_text(product))
@@ -119,7 +119,7 @@ class EmbeddingCache:
         products = catalog.get_all()
         ids = [str(product.product_id) for product in products]
         texts = [build_embedding_text(product) for product in products]
-        key = self._key(model_name, catalog)
+        key = self.catalog_hash(model_name, catalog)
         matrix_path, ids_path = self._paths(key)
 
         try:
