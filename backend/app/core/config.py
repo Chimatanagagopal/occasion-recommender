@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     min_final_score: float = Field(default=0.25, ge=0.0, le=1.0)
     mmr_lambda: float = Field(default=0.10, ge=0.0, le=1.0)
     category_repeat_penalty: float = Field(default=0.08, ge=0.0, le=1.0)
+    strength_strong: float = Field(default=0.55, ge=0.0, le=1.0)
+    strength_good: float = Field(default=0.35, ge=0.0, le=1.0)
     recommend_rate_limit_per_minute: int = Field(default=30, ge=1)
     required_product_status: str = "ACTIVE"
     require_approved_products: bool = True

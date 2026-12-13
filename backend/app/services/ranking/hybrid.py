@@ -165,7 +165,6 @@ class HybridRecommender(Recommender):
             if query_vector is not None
             else {}
         )
-        title_tokens = set(tokenize(profile.name))
         generic_profile = profile.matched_by == "none"
         weights = self._normalized_weights(semantic_available)
         candidates: list[_Candidate] = []
@@ -194,7 +193,7 @@ class HybridRecommender(Recommender):
             title_match = (
                 1.0
                 if not generic_profile
-                and title_tokens.intersection(tokenize(product.title))
+                and self._title_matches_occasion(product.title, profile)
                 else 0.0
             )
             base_score = (
@@ -254,6 +253,35 @@ class HybridRecommender(Recommender):
         ]
         self._log_latency(started_at, len(results))
         return results
+
+    def _title_matches_occasion(
+        self,
+        title: str,
+        profile: OccasionProfile,
+    ) -> bool:
+        """Match a full occasion-name or sufficiently long alias phrase."""
+        normalized_title = normalize_occasion_text(title)
+        phrases = [profile.name]
+        resolved_name = normalize_occasion_text(profile.name)
+        for entry in self._occasions:
+            if normalize_occasion_text(entry.name) == resolved_name:
+                phrases.extend(
+                    alias
+                    for alias in entry.aliases
+                    if len(normalize_occasion_text(alias)) >= 4
+                )
+                break
+
+        for phrase in phrases:
+            normalized_phrase = normalize_occasion_text(phrase)
+            if not normalized_phrase:
+                continue
+            pattern = (
+                rf"(?<![a-z0-9]){re.escape(normalized_phrase)}(?![a-z0-9])"
+            )
+            if re.search(pattern, normalized_title):
+                return True
+        return False
 
     def _manual_boost_candidates(self, profile: OccasionProfile) -> set[str]:
         """Return all products in categories with a strong manual occasion boost."""
@@ -453,7 +481,7 @@ class HybridRecommender(Recommender):
         if matched_terms:
             reasons.append(f"Matches: {', '.join(matched_terms)}")
         if not reasons:
-            reasons.append(f"Related to {display_occasion}")
+            reasons.append(f"Loosely related to {display_occasion}")
         return reasons[:3]
 
     def _reason_fragment(self, text: str) -> str:

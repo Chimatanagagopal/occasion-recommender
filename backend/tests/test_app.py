@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
+from app.schemas.occasion import OccasionProfile
 from app.services.catalog import Catalog, get_catalog
 from app.schemas.product import Product
 from app.services.recommender.base import (
@@ -61,15 +62,29 @@ class DebuggableRecommender:
 
     name = "hybrid"
 
-    def __init__(self, product) -> None:
+    def __init__(
+        self,
+        product,
+        score: float = 0.75,
+        signals: RecommendationSignals | None = None,
+    ) -> None:
         self._product = product
+        self._score = score
+        self._signals = signals or RecommendationSignals(
+            lexical=0.5,
+            dense=0.8,
+            category_fit=0.6,
+            title_match=1.0,
+            penalties={"out_of_stock": 0.7},
+            final=0.75,
+        )
 
     def recommend(self, occasion: str, limit: int) -> list[ScoredProduct]:
         """Return the stub product through the regular response path."""
         return [
             ScoredProduct(
                 product=self._product,
-                score=0.75,
+                score=self._score,
                 reasons=["Matches: birthday"],
             )
         ][:limit]
@@ -83,16 +98,32 @@ class DebuggableRecommender:
         return [
             (
                 self.recommend(occasion, limit)[0],
-                RecommendationSignals(
-                    lexical=0.5,
-                    dense=0.8,
-                    category_fit=0.6,
-                    title_match=1.0,
-                    penalties={"out_of_stock": 0.7},
-                    final=0.75,
-                ),
+                self._signals,
             )
         ][:limit]
+
+
+class SemanticFallbackStub:
+    """Return one deterministic semantic occasion for API response tests."""
+
+    def resolve_fallback(
+        self,
+        normalised_query: str,
+        raw_query: str,
+    ) -> OccasionProfile | None:
+        """Resolve only the configured fixture query."""
+        if raw_query != "special occasion":
+            return None
+        return OccasionProfile(
+            name="Wedding",
+            matched_by="semantic",
+            confidence=0.81,
+            matched_text=normalised_query,
+            description="A wedding celebration.",
+            keywords=["wedding"],
+            category_boosts={},
+            alternatives=["Anniversary"],
+        )
 
 
 class SemanticIndexStub:
@@ -113,6 +144,8 @@ def _create_client(
     rate_limit: int = 30,
     recommender: Any | None = None,
     recommender_backend: str = "placeholder",
+    occasion_fallback: Any | None = None,
+    settings_overrides: dict[str, Any] | None = None,
 ) -> TestClient:
     """Create an isolated app and catalog using temporary JSON fixtures."""
     data_directory = directory / "data"
@@ -192,21 +225,19 @@ def _create_client(
         occasions_path=str(occasions_path),
         recommend_rate_limit_per_minute=rate_limit,
         recommender_backend=recommender_backend,
+        **(settings_overrides or {}),
     )
     catalog = Catalog(settings)
     app = create_app(settings)
     app.state.semantic_index = SemanticIndexStub()
     app.dependency_overrides[get_catalog] = lambda: catalog
-    app.dependency_overrides[get_occasion_resolver] = lambda: OccasionResolver(
-        settings.occasions_path,
-        fuzzy_cutoff=settings.occasion_fuzzy_cutoff,
-        catalog=catalog,
-    )
     resolver = OccasionResolver(
         settings.occasions_path,
         fuzzy_cutoff=settings.occasion_fuzzy_cutoff,
         catalog=catalog,
+        fallback=occasion_fallback,
     )
+    app.dependency_overrides[get_occasion_resolver] = lambda: resolver
     selected_recommender = recommender
     if selected_recommender is None and recommender_backend == "bm25":
         selected_recommender = LexicalRecommender(
@@ -303,8 +334,10 @@ def test_recommendation_success_and_private_fields_excluded(
     assert "low_quality" not in result["product"]
 
 
-def test_bm25_api_response_shape_is_unchanged(tmp_path: Path) -> None:
-    """The BM25 backend returns the existing recommendation response shape."""
+def test_bm25_api_response_fields_are_preserved_with_additions(
+    tmp_path: Path,
+) -> None:
+    """The BM25 response preserves prior fields and adds UI metadata."""
     with _create_client(tmp_path, recommender_backend="bm25") as client:
         response = client.post(
             "/api/recommend",
@@ -313,17 +346,32 @@ def test_bm25_api_response_shape_is_unchanged(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"occasion", "total", "results"}
+    assert set(body) == {"occasion", "total", "understood", "results"}
     assert body["occasion"] == "Birthday"
     assert body["total"] == 1
     assert body["results"][0]["product"]["product_id"] == "p1"
     assert body["results"][0]["reasons"] == ["Matched: birthday"]
+    assert body["understood"] == {
+        "name": "Birthday",
+        "matched_by": "exact",
+        "confidence": 1.0,
+        "matched_text": "Birthday",
+        "alternatives": [],
+        "known": True,
+    }
+    assert body["results"][0]["explanation"] == {
+        "lexical": 1.0,
+        "dense": 0.0,
+        "category_fit": 0.0,
+        "title_match": 0.0,
+        "strength": "strong",
+    }
 
 
-def test_debug_flag_adds_signals_without_changing_default_response(
+def test_debug_flag_adds_signals_and_explanations_additively(
     tmp_path: Path,
 ) -> None:
-    """Debug requests add signal details while normal responses stay unchanged."""
+    """Both modes include explanations while debug signals remain unchanged."""
     catalog_client = _create_client(
         tmp_path,
         recommender=DebuggableRecommender(
@@ -341,12 +389,25 @@ def test_debug_flag_adds_signals_without_changing_default_response(
         )
 
     assert standard.status_code == 200
-    assert set(standard.json()["results"][0]) == {
+    standard_result = standard.json()["results"][0]
+    assert set(standard_result) == {
         "product",
         "score",
         "reasons",
+        "explanation",
+    }
+    assert standard_result["score"] == 0.75
+    assert standard_result["reasons"] == ["Matches: birthday"]
+    assert standard_result["explanation"] == {
+        "lexical": 0.5,
+        "dense": 0.8,
+        "category_fit": 0.6,
+        "title_match": 1.0,
+        "strength": "strong",
     }
     assert detailed.status_code == 200
+    assert detailed.json()["understood"]["known"] is True
+    assert detailed.json()["results"][0]["explanation"] == standard_result["explanation"]
     assert detailed.json()["results"][0]["signals"] == {
         "lexical": 0.5,
         "dense": 0.8,
@@ -357,13 +418,108 @@ def test_debug_flag_adds_signals_without_changing_default_response(
     }
 
 
+@pytest.mark.parametrize(
+    ("query", "matched_by", "name"),
+    [
+        ("bday", "alias", "Birthday"),
+        ("Birthdy", "fuzzy", "Birthday"),
+        ("special occasion", "semantic", "Wedding"),
+        ("nonsense query", "none", None),
+    ],
+)
+def test_understood_occassion_metadata_for_all_resolution_modes(
+    tmp_path: Path,
+    query: str,
+    matched_by: str,
+    name: str | None,
+) -> None:
+    """The response exposes the resolver outcome including unknown queries."""
+    with _create_client(
+        tmp_path,
+        occasion_fallback=SemanticFallbackStub(),
+    ) as client:
+        response = client.post(
+            "/api/recommend",
+            json={"occasion": query},
+        )
+
+    assert response.status_code == 200
+    understood = response.json()["understood"]
+    assert understood["matched_by"] == matched_by
+    assert understood["name"] == name
+    assert understood["known"] is (matched_by != "none")
+    assert isinstance(understood["confidence"], float)
+    assert isinstance(understood["matched_text"], str)
+    assert isinstance(understood["alternatives"], list)
+
+
+@pytest.mark.parametrize(
+    ("score", "expected_strength"),
+    [(0.60, "strong"), (0.40, "good"), (0.39, "weak")],
+)
+def test_explanation_rounding_and_configured_strength_thresholds(
+    tmp_path: Path,
+    score: float,
+    expected_strength: str,
+) -> None:
+    """Signals are rounded and strength bands use configured threshold values."""
+    recommender = DebuggableRecommender(
+        Product(product_id="p1", title="Birthday Flower Bouquet"),
+        score=score,
+        signals=RecommendationSignals(
+            lexical=0.506,
+            dense=0.804,
+            category_fit=0.256,
+            title_match=1.0,
+            penalties={},
+            final=score,
+        ),
+    )
+    with _create_client(
+        tmp_path,
+        recommender=recommender,
+        settings_overrides={
+            "strength_strong": 0.60,
+            "strength_good": 0.40,
+        },
+    ) as client:
+        response = client.post(
+            "/api/recommend",
+            json={"occasion": "Birthday"},
+        )
+
+    explanation = response.json()["results"][0]["explanation"]
+    assert explanation == {
+        "lexical": 0.51,
+        "dense": 0.8,
+        "category_fit": 0.26,
+        "title_match": 1.0,
+        "strength": expected_strength,
+    }
+    for key in ("lexical", "dense", "category_fit", "title_match"):
+        assert 0.0 <= explanation[key] <= 1.0
+        assert len(str(explanation[key]).partition(".")[2]) <= 2
+
+
 def test_recommendation_empty_result_is_success(api_client: TestClient) -> None:
     """An occasion with no token matches returns an empty 200 response."""
     response = api_client.post(
         "/api/recommend", json={"occasion": "zz", "limit": 12}
     )
     assert response.status_code == 200
-    assert response.json() == {"occasion": "zz", "total": 0, "results": []}
+    assert response.json() == {
+        "occasion": "zz",
+        "total": 0,
+        "understood": {
+            "name": None,
+            "matched_by": "none",
+            "confidence": 0.0,
+            "matched_text": "zz",
+            "alternatives": [],
+            "known": False,
+        },
+        "results": [],
+    }
 
 
 @pytest.mark.parametrize(

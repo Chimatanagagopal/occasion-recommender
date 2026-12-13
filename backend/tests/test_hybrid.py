@@ -634,6 +634,78 @@ def test_reasons_keep_full_category_and_filter_generic_match_terms(
             )
 
 
+def test_title_match_requires_full_occasion_or_long_alias_phrase(
+    tmp_path: Path,
+) -> None:
+    """Multiword occasion titles need the whole phrase; aliases may also match."""
+    office_entry = OccasionEntry(
+        name="Office Party",
+        aliases=["work bash"],
+        description="A work celebration.",
+    )
+    office_recommender, _, _ = _hybrid(
+        tmp_path / "office",
+        [
+            _payload("wears", "Office wears"),
+            _payload("occasion", "Office Party Welcome Kit"),
+            _payload("alias", "Work Bash Welcome Kit"),
+        ],
+        {"cat": "Products"},
+        _profile("Office Party"),
+        {
+            "wears": [1.0, 0.0],
+            "occasion": [0.0, 1.0],
+            "alias": [-1.0, 0.0],
+        },
+        occasions=[office_entry],
+        settings_overrides={
+            "w_dense": 0.0,
+            "w_lex": 0.0,
+            "w_category": 0.0,
+            "w_title": 1.0,
+        },
+    )
+    office_results = {
+        result.product.product_id: (result, signals)
+        for result, signals in office_recommender.recommend_with_signals(
+            "Office Party",
+            10,
+        )
+    }
+
+    assert office_results["wears"][1].title_match == 0.0
+    assert not any(
+        reason.startswith("Named for")
+        for reason in office_results["wears"][0].reasons
+    )
+    assert office_results["occasion"][1].title_match == 1.0
+    assert office_results["alias"][1].title_match == 1.0
+
+    diwali_recommender, _, _ = _hybrid(
+        tmp_path / "diwali",
+        [_payload("diwali", "Diwali Dry fruits hampers")],
+        {"cat": "Products"},
+        _profile("Diwali"),
+        {"diwali": [1.0, 0.0]},
+        occasions=[
+            OccasionEntry(
+                name="Diwali",
+                description="A festival of lights.",
+            )
+        ],
+        settings_overrides={
+            "w_dense": 0.0,
+            "w_lex": 0.0,
+            "w_category": 0.0,
+            "w_title": 1.0,
+        },
+    )
+    diwali_results = diwali_recommender.recommend_with_signals("Diwali", 1)
+
+    assert diwali_results[0][1].title_match == 1.0
+    assert "Named for Diwali" in diwali_results[0][0].reasons
+
+
 def test_celebration_inflections_are_filtered_as_generic(tmp_path: Path) -> None:
     """Celebrating, celebrated, and celebration are one generic term family."""
     recommender, _, _ = _hybrid(
@@ -664,7 +736,7 @@ def test_celebration_inflections_are_filtered_as_generic(tmp_path: Path) -> None
         ["celebrating", "celebrated", "celebration"],
     )
 
-    assert reasons == ["Related to Birthday"]
+    assert reasons == ["Loosely related to Birthday"]
 
 
 def test_new_reason_stopwords_are_removed_from_search_terms(
