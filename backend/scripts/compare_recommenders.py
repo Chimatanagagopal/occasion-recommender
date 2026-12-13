@@ -151,6 +151,11 @@ def main() -> None:
         action="store_true",
         help="also print the previous placeholder, BM25, and dense listings",
     )
+    parser.add_argument(
+        "--queries",
+        nargs="+",
+        help="occasion queries to compare instead of the default list",
+    )
     args = parser.parse_args()
 
     catalog = get_catalog()
@@ -166,7 +171,7 @@ def main() -> None:
         settings=settings,
     )
 
-    for query in HYBRID_QUERIES:
+    for query in args.queries or HYBRID_QUERIES:
         _print_hybrid_results(query, hybrid)
     if args.all:
         _run_all_comparisons(catalog, resolver, semantic_index, settings)

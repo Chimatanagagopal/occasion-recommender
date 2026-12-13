@@ -753,7 +753,11 @@ def test_weights_normalize_in_full_and_degraded_modes(tmp_path: Path) -> None:
 
 
 def test_default_recommender_backend_is_hybrid() -> None:
-    """Hybrid ranking is the settings default while legacy names remain valid."""
-    assert Settings(_env_file=None).recommender_backend == "hybrid"
+    """Hybrid and tuned ranking weights are defaults; legacy backends remain valid."""
+    settings = Settings(_env_file=None)
+    assert settings.recommender_backend == "hybrid"
+    assert settings.w_lex == 0.05
+    assert settings.mmr_lambda == 0.10
+    assert settings.unknown_min_similarity == 0.35
     for backend in ("placeholder", "bm25", "dense", "hybrid"):
         assert Settings(_env_file=None, recommender_backend=backend)

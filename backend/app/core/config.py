@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     dense_ceil: float = Field(default=0.70, ge=0.0, le=1.0)
     auto_category_cap: float = Field(default=0.6, ge=0.0, le=1.0)
     w_dense: float = Field(default=0.35, ge=0.0)
-    w_lex: float = Field(default=0.20, ge=0.0)
+    w_lex: float = Field(default=0.05, ge=0.0)
     w_category: float = Field(default=0.30, ge=0.0)
     w_title: float = Field(default=0.15, ge=0.0)
     conflict_penalty: float = Field(default=0.35, ge=0.0, le=1.0)
@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     out_of_stock_penalty: float = Field(default=0.7, ge=0.0, le=1.0)
     unknown_min_similarity: float = Field(default=0.35, ge=-1.0, le=1.0)
     min_final_score: float = Field(default=0.25, ge=0.0, le=1.0)
-    mmr_lambda: float = Field(default=0.25, ge=0.0, le=1.0)
+    mmr_lambda: float = Field(default=0.10, ge=0.0, le=1.0)
     category_repeat_penalty: float = Field(default=0.08, ge=0.0, le=1.0)
     recommend_rate_limit_per_minute: int = Field(default=30, ge=1)
     required_product_status: str = "ACTIVE"
