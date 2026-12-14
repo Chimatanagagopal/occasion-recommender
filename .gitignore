@@ -28,11 +28,3 @@ Thumbs.db
 .vscode/
 .idea/
 Makefile
-# --- TEMPORARY: remove this block before final submission ---
-README.md
-docs/screenshots/
-screenshots/
-.prettierrc
-.prettierrc.*
-.prettierignore
-prettier.config.*
