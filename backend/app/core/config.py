@@ -1,10 +1,15 @@
 """Environment-backed application settings."""
 
 from functools import lru_cache
+import os
 from typing import Literal
 
 from pydantic import Field, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 
 class Settings(BaseSettings):
@@ -93,6 +98,25 @@ class Settings(BaseSettings):
         if self.dense_ceil <= self.dense_floor:
             raise ValueError("DENSE_CEIL must be greater than DENSE_FLOOR")
         return self
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Skip dotenv files in tests while preserving normal runtime sources."""
+        if os.getenv("OCCASION_RECOMMENDER_TESTING") == "1":
+            return init_settings, env_settings, file_secret_settings
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     model_config = SettingsConfigDict(
         env_file=".env",

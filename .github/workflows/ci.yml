@@ -61,3 +61,52 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t occasion-recommender .
+      - name: Smoke test container
+        shell: bash
+        run: |
+          set -euo pipefail
+          container=app
+          cleanup() {
+            status=$?
+            if [[ "$status" -ne 0 ]]; then
+              docker logs "$container" || true
+            fi
+            docker stop "$container" >/dev/null 2>&1 || true
+            docker rm "$container" >/dev/null 2>&1 || true
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          docker run -d -p 8000:8000 --name "$container" occasion-recommender
+
+          healthy=false
+          for attempt in $(seq 1 120); do
+            if curl --fail --silent http://localhost:8000/api/health > health.json; then
+              if jq -e '.recommender_name == "hybrid" and .semantic_available == true' health.json >/dev/null; then
+                healthy=true
+                break
+              fi
+            fi
+            sleep 1
+          done
+          if [[ "$healthy" != true ]]; then
+            echo "Container did not become healthy with the expected semantic index."
+            exit 1
+          fi
+
+          curl --fail --silent \
+            -H 'Content-Type: application/json' \
+            -d '{"occasion":"Diwali"}' \
+            http://localhost:8000/api/recommend > recommendation.json
+          jq -e '.results | type == "array" and length > 0' recommendation.json >/dev/null
+
+          curl --fail --silent http://localhost:8000/ > index.html
+          grep -qi '<html' index.html
