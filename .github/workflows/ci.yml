@@ -17,7 +17,7 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     env:
-      HF_HOME: ${{ runner.temp }}/hf-home
+      HF_HOME: /tmp/hf-home
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
       VECTOR_BACKEND: faiss
